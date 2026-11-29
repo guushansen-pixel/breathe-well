@@ -2,17 +2,20 @@
 
 Offline Android-App mit elf Atemtechniken (Box Breathing, 4-7-8, Coherent,
 Physiological Sigh, Verlaengertes Ausatmen, Wechselatmung, Bienenatmung,
-Bellows, Sitali, Loewenatem, Eigenes Muster) plus Vibration, Ton, taeglicher
-Erinnerung und adaptiver Rundenzahl, reine Web-App in einer Datei, die per
+Bellows, Sitali, Loewenatem, Eigenes Muster) plus Wim Hof als eigener
+Sitzungstyp (seit v2.0, aus ice-breath uebernommen), Vibration, Ton,
+taeglicher Erinnerung, adaptiver Rundenzahl und Text-Export fuer den
+Health-OS-Chat, reine Web-App in einer Datei, die per
 [apk-builder](../apk-builder) zur APK wird. Details zu Technik-Engine,
 Datenmodell und Streak-Logik stehen in [README.md](README.md) - dort
 nachlesen statt hier duplizieren.
 
 ## Build & Test
 
-Kein Bundler, kein Build-Step für die Web-App selbst - `web/index.html`
-ist direkt per `file://` im Browser lauffähig und dort auch primär zu
-testen (Technik wechseln, Session-Ablauf pro Technik, Custom-Editor,
+Kein Bundler, kein Build-Step für die Web-App selbst. Testserver
+`breathe-well` aus der Workspace-`.claude/launch.json` (Port 8270), dann
+`http://localhost:8270/web/` - unter `file://` speichert localStorage
+nicht zuverlässig. Dort primär zu testen (Technik wechseln, Session-Ablauf pro Technik, Custom-Editor,
 Settings, Verlauf, Persistenz nach Reload). `?fast=1` an die URL anhängen,
 um alle Zeit-Konstanten durch 10 zu teilen und schnell durchzuklicken.
 
@@ -55,6 +58,17 @@ bei geschlossener App, übersteht einen Geräte-Neustart).
   `ROUNDS_META`, Nase/Mund in `BREATH_METHOD` plus die zugehörige
   Home-Karte/Strings im Markup - die Session-Engine selbst braucht keine
   technik-spezifische Verzweigung.
+- Wim Hof ist bewusst KEIN Eintrag in `TECHNIQUES`: offener Atem-Halt bis
+  zum Antippen passt nicht ins feste Phasen-Schema. Eigene Engine
+  (`whStart`/`whTick`/`whFinish`), eigene Keys `breathewell.wimhof.*.v1`
+  mit demselben Record-Format wie ice-breath (Import ohne Umrechnung). Auch
+  hier schreibt nur `whFinish()` einen Record. Im versteckten Browser-Pane
+  laeuft `requestAnimationFrame` stark gedrosselt - Tests dort per
+  setInterval-Treiber, der auf Phasenwechsel reagiert, nicht per fester
+  Wartezeit.
+- Exportfelder (ATMUNG-Text, siehe README "Health-OS-Export") nur zusammen
+  mit dem Skill `health-os-debrief` aendern (Arbeitskopie in
+  `..\health-os-skills\`).
 - Harter Anspruch: kein Netzwerkzugriff, keine Gerätedaten außer dem, was
   die App selbst braucht. `new-app.ps1` wird ohne `-Online` aufgerufen.
 - Audio nur als zur Laufzeit synthetisierte Töne (Web Audio API, seit
@@ -72,6 +86,14 @@ bei geschlossener App, übersteht einen Geräte-Neustart).
 
 Siehe "Aktueller Stand" in [README.md](README.md).
 
+
+v2.0 (code 13, 2026-11-29): Wim Hof aus ice-breath eingebaut, Health-OS-
+Export (ATMUNG-Text), Import der Ice-Breath-Daten. Im Browser-Pane alle
+Techniken und Wim Hof durchgespielt, Konsole ohne JS-Fehler. Release-APK in
+`apk-builder\out\BreatheWell-release-20261129-2158.apk`. **Am Geraet noch
+nicht getestet**; dort zu pruefen: Wim-Hof-Ablauf und Tippen, Kopieren in die
+Zwischenablage, Einfuegen beim Import (lange druecken), Zurueck-Geste in der
+Wim-Hof-Session. Ice Breath erst nach diesem Geraetetest stilllegen.
 
 v1.11 (code 12, 2026-11-10), Ergebnis der Code-Durchsicht: AudioContext wird beim Zurueckkehren geweckt; `applyReminderSchedule()` laeuft bei jedem App-Start (Android verwirft Alarme beim App-Update). Release-APK liegt in `apk-builder\out`. Neu gebaut mit dem
 apk-builder-Template vom selben Tag (Renderer-Absturz beendet die App nicht mehr).

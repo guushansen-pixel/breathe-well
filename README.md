@@ -4,8 +4,9 @@ Multi-Technik-Atemapp als reine Web-App, die per [apk-builder](../apk-builder)
 zu einer Android-APK wird. Läuft komplett offline, ohne Abhängigkeiten, alles
 in einer Datei. Ziel: qualitativ mit den Bezahlversionen von
 Othership/Breathwrk mithalten, ohne Internetzugriff und ohne
-Gerätedaten-Zugriff. Ergänzt [ice-breath](../ice-breath) (das bewusst nur
-Wim Hof abdeckt), statt es zu ersetzen.
+Gerätedaten-Zugriff. Seit v2.0 (2026-11-29) ist Wim Hof aus
+[ice-breath](../ice-breath) als eigener Sitzungstyp hier eingebaut; Ice
+Breath wird nach dem Gerätetest stillgelegt (siehe "Wim Hof" unten).
 
 ## Bauen
 
@@ -118,6 +119,17 @@ Namespace `breathewell.*`, getrennt von ice-breaths `wimhof.*`:
     plannedRounds, completedRounds }
   ```
 
+Wim Hof hat eigene Keys `breathewell.wimhof.settings.v1`, `.sessions.v1`,
+`.badgesSeen.v1`, `.coldBest.v1`, `.safetyAccepted.v1`. Die Records sind
+1:1 die von ice-breath (`wimhof.sessions.v1`):
+```js
+{ id, startedAt, endedAt, config: { breathsPerRound, roundCount, inhaleMs,
+  exhaleMs, recoveryHoldSec }, rounds: [{ retentionMs, recoveryHoldMs,
+  breathsCompleted }], avgRetentionMs, longestRetentionMs, totalDurationMs }
+```
+(sehr alte ice-breath-Records haben nur `medianRetentionMs`; `whAvgMs()`
+rechnet dann aus `rounds`).
+
 Nur `finishSession()` (vollständiger Abschluss aller Runden) schreibt einen
 Record, `cancelSession()` nie - dieselbe Konvention wie bei ice-breath, weil
 die Streak-Logik genau darauf aufbaut.
@@ -156,6 +168,10 @@ werden von `build.ps1` unverändert in das generierte Projekt kopiert (statt
 als PowerShell-String-Patch generiert zu werden).
 
 ## Streak
+
+Ohne Argument zählen Technik- und Wim-Hof-Sessions gemeinsam (Home, Verlauf).
+Die Wim-Hof-Bestenliste und die Abzeichen rechnen nur mit `whSessions`,
+damit der aus Ice Breath übernommene Streak gleich bleibt.
 
 Kalendertagbasiert (`dayKey()` + sortierte Menge distinkter Tage), DST-sicher
 über Tages-Arithmetik statt roher Millisekunden-Differenzen - identisch zu
@@ -223,6 +239,64 @@ liefert im WebView 0. `.screen` und `.session-top` polstern jetzt mit
 `var(--sat)` / `var(--sab)`; die echten Werte setzt das apk-builder-Template
 (siehe [apk-builder/CLAUDE.md](../apk-builder/CLAUDE.md)). Im Browser mit
 simulierten Leisten geprüft, noch nicht auf dem Gerät.
+
+**v2.0 (versionCode 13, 2026-11-29) - Wim Hof, Health-OS-Export, Import aus
+Ice Breath**: siehe die drei Abschnitte unten. Im Browser-Pane durchgespielt:
+alle elf Techniken bis zur Summary, eine Wim-Hof-Session mit frühem Halt in
+Runde 1 und vollen Atemzügen in Runde 2/3 (Hold-Chips, Erholungsatem,
+Ausatmen-Übergang, Summary mit Abzeichen), Bestenliste/Abzeichen/Kälte-Timer,
+Zurück-Geste (Abbrechen-Dialog in der Session, Sicherheitshinweise →
+Einstellungen, Kälte-Timer stoppt), Tagesexport, Import mit Duplikat- und
+Fehlerfällen. Release-APK in `apk-builder\out\BreatheWell-release-20261129-2158.apk`,
+per `aapt2` geprüft (kein INTERNET). **Am Gerät noch nicht getestet.**
+
+## Wim Hof
+
+Eigener Sitzungstyp (Home-Karte ganz oben) mit eigener Engine (`whStart`,
+`whTick`, ...), weil der Atem-Halt keine feste Dauer hat und deshalb nicht
+in das Phasen-Schema von `TECHNIQUES` passt. Übernommen aus ice-breath v1.8:
+einstellbare Atemzüge (10-60), Runden (1-6), Ein-/Ausatem-Tempo,
+Erholungsatem-Halt; Pacer-Kreis mit Farbwechsel; früher Halt per Tippen ab
+der Hälfte der Atemzüge; Hold-Chips der früheren Runden; Ausatmen-Übergang
+zwischen den Runden; Bestenlisten (Ø-Hold pro Session und pro Monat,
+längste Session, längster Einzel-Hold, Holds-Chart), eigener Wim-Hof-Streak,
+sechs Abzeichen (jetzt auch die gesperrten als Liste), Kälte-Timer mit
+Bestzeit, Sicherheitshinweise (vor der ersten Wim-Hof-Session zu bestätigen,
+danach unter Wim Hof → Anpassen). Ton und Vibration kommen aus den
+allgemeinen Einstellungen. Der Session-Screen behält die kühle
+Ice-Breath-Farbwelt.
+
+## Health-OS-Export
+
+"Für Health-OS kopieren" (beide Summaries, Verlauf, Einstellungen) kopiert
+immer den ganzen heutigen Tag, passend zum Abschnitt "Atmung:
+Breathe-Well-App" im Skill `health-os-debrief` (Arbeitskopie in
+`..\health-os-skills\`):
+
+```
+ATMUNG 2026-11-29 (So)
+07:10 Wim Hof: 3 Runden × 30 Atemzüge, Ø Hold 1:52, längster 2:10 (Holds 1:40, 1:52, 2:04) | 12 min
+21:30 4-7-8 Atmung: 4 Runden | 2 min
+ATMUNG-JSON-START
+{"datum":"2026-11-29","atmung_ok":true,"atmung":"Wim Hof 3 Runden, Ø Hold 1:52; 4-7-8 Atmung 2 min","atmung_min":14,"wimhof_hold_avg_s":112,"wimhof_hold_max_s":130}
+ATMUNG-JSON-ENDE
+```
+
+`atmung_ok`/`atmung` sind bestehende Felder des Health OS, `atmung_min`
+und `wimhof_hold_*_s` neu und optional. Exportfelder nur zusammen mit dem
+Skill ändern. Kopiert wird per `execCommand('copy')` (braucht eine echte
+Nutzergeste); klappt das nicht, bleibt der Text im Dialog markierbar.
+
+## Import aus Ice Breath
+
+Ice Breath ist ein anderes APK-Paket (`com.daniel.icebreath`) mit eigenem
+localStorage. Ice Breath ab v1.9 hat unter Einstellungen "Daten für Breathe
+Well kopieren": Text `ICEBREATH-EXPORT` + JSON
+(`{app:'icebreath', version:1, settings, sessions, badgesSeen, coldBestMs,
+onboardingAccepted}`). Breathe Well → Einstellungen → "Ice-Breath-Daten
+übernehmen" fügt ihn ein: Sessions per `id` dedupliziert (Wiederholen ist
+gefahrlos), Abzeichen vereinigt, Kälte-Bestzeit als Maximum, gültige
+Atem-Einstellungen übernommen, Sicherheitshinweis gilt als bestätigt.
 
 ## Adaptive Rundenzahl / Sekunden (Stage 6)
 

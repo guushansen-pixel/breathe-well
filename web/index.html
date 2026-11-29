@@ -201,6 +201,93 @@
   .confirm-box p { margin: 0 0 18px; }
   .confirm-box .buttons { display: flex; gap: 10px; }
   .confirm-box .buttons button { flex: 1; }
+
+  /* --- Export (Health-OS) / Import (Ice Breath) --- */
+  pre.export {
+    white-space: pre-wrap; word-break: break-word; background: var(--bg); border: 1px solid var(--border);
+    border-radius: 10px; padding: 10px; font-size: 0.78em; margin: 0 0 14px; max-height: 45vh; overflow: auto;
+    -webkit-user-select: text; user-select: text;
+  }
+  textarea.io {
+    width: 100%; min-height: 150px; background: var(--bg); color: var(--fg); border: 1px solid var(--border);
+    border-radius: 10px; padding: 10px; font-family: monospace; font-size: 0.8em; resize: vertical;
+    -webkit-user-select: text; user-select: text;
+  }
+  .export-btn { width: 100%; margin-bottom: 10px; }
+
+  /* --- Wim Hof (aus ice-breath) --- */
+  .tc-links { display: flex; gap: 8px; margin-top: 10px; }
+  .tc-links button { flex: 1; padding: 9px 4px; font-size: 0.85em; }
+
+  /* Session-Screen wie in ice-breath bewusst eigene, kuehle Farbwelt und
+     theme-unabhaengig dunkel - so ist Wim Hof auch optisch als eigener
+     Sitzungstyp erkennbar. */
+  #screen-whsession { padding: 0; position: relative; transition: background-color 0.5s ease; touch-action: none; color: #EAF4F7; }
+  #screen-whsession.phase-ready      { background: #123244; }
+  #screen-whsession.phase-breathing  { background: #123A48; }
+  #screen-whsession.phase-retention  { background: #081820; }
+  #screen-whsession.phase-recovery   { background: #4A3216; }
+  #screen-whsession.phase-exhale     { background: #123A2E; }
+  #screen-whsession.phase-ready #wh-view-ready,
+  #screen-whsession.phase-breathing #wh-view-breathing,
+  #screen-whsession.phase-retention #wh-view-retention,
+  #screen-whsession.phase-recovery #wh-view-recovery,
+  #screen-whsession.phase-exhale #wh-view-exhale { display: flex; }
+  #screen-whsession .phase-hint { margin-top: 10px; }
+
+  .wh-breath-counter { font-size: 1.1em; color: rgba(255,255,255,0.8); margin-bottom: 18px; }
+  .wh-pacer-wrap { width: 280px; height: 280px; display: flex; align-items: center; justify-content: center; position: relative; }
+  .wh-pacer-circle {
+    width: 220px; height: 220px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #7FD8E0, #3FB8C4);
+    transform: scale(0.55); will-change: transform, background;
+    transition: background 0.4s ease;
+  }
+  .wh-pacer-circle.sub-exhale { background: radial-gradient(circle at 35% 30%, #B7ECC8, #4FBE84); }
+  .wh-pacer-label { position: absolute; font-size: 1.2em; font-weight: 700; color: #06232C; }
+  .wh-exhale-circle {
+    width: 160px; height: 160px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #B7ECC8, #4FBE84);
+    transform: scale(1); transition: transform linear; margin-bottom: 20px;
+  }
+  .retention-clock { font-size: 4.2em; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .retention-sub { color: rgba(255,255,255,0.7); margin-top: 6px; }
+  /* Holds der bisherigen Runden; min-height haelt die Uhr in Runde 1 an derselben Stelle. */
+  .retention-history { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 24px; min-height: 32px; }
+  .retention-chip {
+    background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14);
+    border-radius: 999px; padding: 5px 10px; font-size: 0.85em;
+    color: rgba(255,255,255,0.82); font-variant-numeric: tabular-nums;
+  }
+  .retention-chip .n { color: rgba(255,255,255,0.5); margin-right: 6px; }
+  .recovery-clock { font-size: 5em; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .progress-ring { height: 6px; width: 80%; max-width: 260px; background: rgba(255,255,255,0.2); border-radius: 3px; overflow: hidden; margin-top: 20px; }
+  .progress-ring .fill { height: 100%; background: rgba(255,255,255,0.85); width: 0%; }
+
+  .summary-hero .avg { font-size: 2.4em; font-weight: 800; color: var(--accent2); }
+  .round-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
+  .round-item { background: var(--card-bg); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; display: flex; justify-content: space-between; }
+  .round-item .label { color: var(--fg-dim); }
+  .round-item .val { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .badge-toast { background: var(--card-bg); border: 1px solid var(--accent); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; }
+  .badge-toast .t { font-weight: 700; color: var(--accent2); }
+
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+  .lb-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 6px; }
+  .lb-item { background: var(--card-bg); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; display: flex; align-items: center; gap: 10px; }
+  .lb-rank { font-weight: 800; color: var(--fg-dim); width: 22px; }
+  .lb-item .lb-main { flex: 1; }
+  .lb-item .lb-val { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--accent2); }
+  .lb-item .lb-date { color: var(--fg-dim); font-size: 0.82em; }
+  #wh-holds-chart { width: 100%; height: 110px; display: block; margin: 8px 0 4px; }
+  .badge-list { display: flex; flex-direction: column; gap: 6px; }
+  .badge-row { display: flex; gap: 10px; align-items: center; font-size: 0.95em; }
+  .badge-row.locked { color: var(--fg-dim); opacity: 0.6; }
+
+  #screen-wh-cold { align-items: center; justify-content: center; text-align: center; }
+  .cold-clock { font-size: 4em; font-weight: 800; font-variant-numeric: tabular-nums; margin: 20px 0; }
+  .cold-best { color: var(--fg-dim); margin-bottom: 24px; }
 </style>
 </head>
 <body>
@@ -211,6 +298,21 @@
     <h1>Breathe Well</h1>
     <p class="subtitle">Atemtechniken, offline &amp; privat</p>
     <div id="streak-badge-wrap"></div>
+
+    <div class="card technique-card" data-technique="wimhof">
+      <span class="last-used-tag" style="display:none">Zuletzt</span>
+      <div class="tc-head">
+        <div class="tc-title">Wim Hof</div>
+        <div class="tc-duration" id="tc-duration-wimhof"></div>
+      </div>
+      <div class="tc-desc"><span id="wh-home-summary">3 Runden × 30 Atemzüge</span> &ndash; Power-Atmung, Atem-Halt nach Gefühl, Erholungsatem. Nur im Sitzen oder Liegen, nie im oder am Wasser.</div>
+      <button class="primary" id="btn-wh-start">Starten</button>
+      <div class="tc-links">
+        <button class="icon-btn" id="btn-wh-settings">Anpassen</button>
+        <button class="icon-btn" id="btn-wh-history">Bestenliste</button>
+        <button class="icon-btn" id="btn-wh-cold">❄️ Kälte</button>
+      </div>
+    </div>
 
     <div class="card technique-card" data-technique="box">
       <span class="last-used-tag" style="display:none">Zuletzt</span>
@@ -503,12 +605,24 @@
     </div>
 
     <div class="card">
+      <div class="setting-label">Health OS / Claude-Chat</div>
+      <button class="secondary export-btn" data-export-today>Heute für Health-OS kopieren</button>
+      <p class="subtitle" style="margin:0">Alle Sessions des Tages (Techniken und Wim Hof) als ATMUNG-Text, den der Health-OS-Debrief versteht.</p>
+    </div>
+
+    <div class="card">
+      <div class="setting-label">Ice Breath</div>
+      <button class="secondary export-btn" id="btn-open-import">Ice-Breath-Daten übernehmen</button>
+      <p class="subtitle" style="margin:0">Holt Wim-Hof-Verlauf, Bestenlisten, Abzeichen und Kälte-Bestzeit aus der alten Ice-Breath-App herüber.</p>
+    </div>
+
+    <div class="card">
       <p style="margin:0">Diese App läuft komplett offline. Es werden keine
       Daten gesammelt, gespeichert ist alles ausschließlich lokal auf diesem
       Gerät.</p>
     </div>
 
-    <button class="secondary danger" id="btn-clear-history">Verlauf löschen</button>
+    <button class="secondary danger" id="btn-clear-history">Verlauf der Atemtechniken löschen</button>
     <div style="height:10px"></div>
     <button class="secondary" id="btn-settings-back">Zurück</button>
   </div>
@@ -562,7 +676,208 @@
       <p class="subtitle" id="feedback-result" style="margin:10px 0 0"></p>
     </div>
     <div style="flex:1"></div>
+    <button class="secondary export-btn" data-export-today>Für Health-OS kopieren</button>
     <button class="primary" id="btn-summary-done">Fertig</button>
+  </div>
+
+  <!-- Wim Hof: Sicherheitshinweise (vor der ersten Session und aus den Wim-Hof-Einstellungen) -->
+  <div id="screen-wh-safety" class="screen">
+    <h2>Wim Hof: Sicherheit zuerst</h2>
+    <div class="card">
+      <p style="margin-top:0">Die Wim-Hof-Atmung verändert kurzfristig deinen Kohlendioxidspiegel.
+      Leichtes Kribbeln, Schwindel oder ein Lichtgefühl während der
+      Power-Atemzüge oder direkt danach sind normal. Bitte trotzdem beachten:</p>
+      <ul class="disclaimer-list">
+        <li><strong>Niemals im oder am Wasser üben</strong> (Bad, Pool, See, Dusche) – Ohnmachtsgefahr.</li>
+        <li><strong>Niemals beim Autofahren, Radfahren oder Bedienen von Maschinen.</strong></li>
+        <li>Bei Epilepsie, Herz-Kreislauf-Erkrankungen, Schwangerschaft oder anderen
+        gesundheitlichen Einschränkungen vorher ärztlich abklären.</li>
+        <li>Bei starkem Schwindel, Herzrasen oder Unwohlsein die Übung sofort abbrechen.</li>
+        <li>Immer im Sitzen oder Liegen üben, nie im Stehen.</li>
+      </ul>
+      <p class="subtitle" style="margin-bottom:0">Diese Hinweise findest du jederzeit wieder unter Wim Hof → Anpassen.</p>
+    </div>
+    <div style="flex:1"></div>
+    <button class="primary" id="btn-wh-safety-accept">Verstanden, los geht's</button>
+    <button class="secondary" id="btn-wh-safety-back">Zurück</button>
+  </div>
+
+  <!-- Wim Hof: Einstellungen -->
+  <div id="screen-wh-settings" class="screen">
+    <h2>Wim Hof anpassen</h2>
+    <div class="card">
+      <div class="setting-label">Atemzüge pro Runde</div>
+      <div class="stepper">
+        <button data-wh-step="breathsPerRound" data-dir="-1">&minus;</button>
+        <span class="value" id="wh-value-breathsPerRound">30</span>
+        <button data-wh-step="breathsPerRound" data-dir="1">+</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="setting-label">Anzahl Runden</div>
+      <div class="stepper">
+        <button data-wh-step="roundCount" data-dir="-1">&minus;</button>
+        <span class="value" id="wh-value-roundCount">3</span>
+        <button data-wh-step="roundCount" data-dir="1">+</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="setting-label">Einatmen-Tempo</div>
+      <div class="stepper">
+        <button data-wh-step="inhaleMs" data-dir="-1">&minus;</button>
+        <span class="value" id="wh-value-inhaleMs">1.5 s</span>
+        <button data-wh-step="inhaleMs" data-dir="1">+</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="setting-label">Ausatmen-Tempo</div>
+      <div class="stepper">
+        <button data-wh-step="exhaleMs" data-dir="-1">&minus;</button>
+        <span class="value" id="wh-value-exhaleMs">1.5 s</span>
+        <button data-wh-step="exhaleMs" data-dir="1">+</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="setting-label">Erholungsatem halten</div>
+      <div class="stepper">
+        <button data-wh-step="recoveryHoldSec" data-dir="-1">&minus;</button>
+        <span class="value" id="wh-value-recoveryHoldSec">15 s</span>
+        <button data-wh-step="recoveryHoldSec" data-dir="1">+</button>
+      </div>
+    </div>
+    <p class="subtitle" style="margin:0 0 14px">Ton und Vibration stellst du in den allgemeinen Einstellungen ein.</p>
+    <button class="secondary" id="btn-wh-open-safety">Sicherheitshinweise anzeigen</button>
+    <div style="height:10px"></div>
+    <button class="secondary danger" id="btn-wh-clear">Wim-Hof-Verlauf &amp; Bestenlisten löschen</button>
+    <div style="height:10px"></div>
+    <button class="secondary" id="btn-wh-settings-back">Zurück</button>
+  </div>
+
+  <!-- Wim Hof: Session -->
+  <div id="screen-whsession" class="screen phase-ready">
+    <div class="session-top">
+      <button id="btn-wh-cancel">✕ Abbrechen</button>
+      <span class="round-indicator" id="wh-round-indicator"></span>
+    </div>
+
+    <div id="wh-view-ready" class="session-view">
+      <div class="phase-title">Runde <span id="wh-ready-round-num">1</span> beginnt</div>
+      <div class="ready-count" id="wh-ready-count">3</div>
+      <div class="phase-hint">Setz dich bequem hin oder leg dich hin.</div>
+    </div>
+
+    <div id="wh-view-breathing" class="session-view">
+      <div class="wh-breath-counter" id="wh-breath-counter">Atemzug 1 / 30</div>
+      <div class="wh-pacer-wrap">
+        <div class="wh-pacer-circle" id="wh-pacer-circle"></div>
+        <div class="wh-pacer-label" id="wh-pacer-label">Einatmen</div>
+      </div>
+      <div class="phase-hint">Tief durch die Nase oder den Mund einatmen, locker loslassen.</div>
+      <div class="phase-hint" id="wh-skip-hint" style="display:none">Bereit? Irgendwo antippen, um jetzt schon in den Atem-Halt zu gehen.</div>
+    </div>
+
+    <div id="wh-view-retention" class="session-view">
+      <div class="phase-title">Atem anhalten</div>
+      <div class="retention-clock" id="wh-retention-clock">0:00</div>
+      <div class="retention-sub">Tippe irgendwo, wenn du wieder einatmen möchtest</div>
+      <div class="retention-history" id="wh-retention-history"></div>
+    </div>
+
+    <div id="wh-view-recovery" class="session-view">
+      <div class="phase-title">Erholungsatem halten</div>
+      <div class="recovery-clock" id="wh-recovery-clock">15</div>
+      <div class="progress-ring"><div class="fill" id="wh-recovery-fill"></div></div>
+      <div class="phase-hint">Tief einatmen, füllen, halten.</div>
+    </div>
+
+    <div id="wh-view-exhale" class="session-view">
+      <div class="wh-exhale-circle" id="wh-exhale-circle"></div>
+      <div class="phase-title">Ausatmen</div>
+      <div class="phase-hint">Runde <span id="wh-exhale-next-round">2</span> beginnt gleich.</div>
+    </div>
+  </div>
+
+  <!-- Wim Hof: Summary -->
+  <div id="screen-wh-summary" class="screen">
+    <h2>Wim Hof beendet</h2>
+    <div class="summary-hero">
+      <div class="big">Ø Breath-Hold</div>
+      <div class="avg" id="wh-summary-avg">0:00</div>
+    </div>
+    <div id="wh-summary-badges"></div>
+    <div class="round-list" id="wh-summary-rounds"></div>
+    <div class="card" style="text-align:center">
+      <div class="setting-label" style="margin-bottom:2px">Gesamtdauer</div>
+      <div style="font-size:1.3em; font-weight:700" id="wh-summary-duration"></div>
+    </div>
+    <div style="flex:1"></div>
+    <button class="secondary export-btn" data-export-today>Für Health-OS kopieren</button>
+    <button class="primary" id="btn-wh-summary-done">Fertig</button>
+  </div>
+
+  <!-- Wim Hof: Verlauf & Bestenliste -->
+  <div id="screen-wh-history" class="screen">
+    <h2>Wim Hof: Bestenliste</h2>
+    <div class="tabs">
+      <button class="tab-btn active" data-wh-tab="leaderboards">Bestenliste</button>
+      <button class="tab-btn" data-wh-tab="log">Verlauf</button>
+    </div>
+
+    <div class="tab-panel active" id="wh-tab-leaderboards">
+      <div class="card">
+        <div class="setting-label" style="margin-bottom:2px">Wim-Hof-Streak</div>
+        <div style="font-size:1.6em; font-weight:800" id="wh-lb-current-streak">0 Tage</div>
+        <div class="subtitle" style="margin:4px 0 0" id="wh-lb-longest-streak"></div>
+      </div>
+
+      <h3>Ø Breath-Hold – beste Sessions</h3>
+      <div class="lb-list" id="wh-lb-avg-sessions"></div>
+
+      <h3>Ø Breath-Hold – bester Monat</h3>
+      <div class="lb-list" id="wh-lb-avg-months"></div>
+
+      <h3>Längste Session (Gesamtdauer)</h3>
+      <div class="lb-list" id="wh-lb-longest-duration"></div>
+
+      <h3>Längster Einzel-Hold</h3>
+      <div class="lb-list" id="wh-lb-longest-hold"></div>
+
+      <h3>Letzte Holds</h3>
+      <canvas id="wh-holds-chart"></canvas>
+
+      <h3>Abzeichen</h3>
+      <div class="card badge-list" id="wh-badge-list"></div>
+    </div>
+
+    <div class="tab-panel" id="wh-tab-log">
+      <div class="history-list" id="wh-history-list"></div>
+    </div>
+
+    <div style="height:10px"></div>
+    <button class="secondary" id="btn-wh-history-back">Zurück</button>
+  </div>
+
+  <!-- Wim Hof: Kaelte-Timer -->
+  <div id="screen-wh-cold" class="screen">
+    <h2>Kälte-Timer</h2>
+    <p class="subtitle">Kalte Dusche oder Eisbad – optionale Ergänzung zur Atmung. Nie direkt nach der Atemübung ins Wasser.</p>
+    <div class="cold-clock" id="wh-cold-clock">0:00</div>
+    <div class="cold-best" id="wh-cold-best"></div>
+    <button class="primary" id="btn-wh-cold-toggle">Start</button>
+    <div style="height:10px"></div>
+    <button class="secondary" id="btn-wh-cold-back">Zurück</button>
+  </div>
+
+  <!-- Import aus Ice Breath -->
+  <div id="screen-import" class="screen">
+    <h2>Ice-Breath-Daten übernehmen</h2>
+    <p class="subtitle">In Ice Breath (ab Version 1.9) unter Einstellungen „Daten für Breathe Well kopieren“ tippen, dann hier ins Feld einfügen (lange drücken → Einfügen). Doppelte Sessions werden erkannt, du kannst es also gefahrlos wiederholen.</p>
+    <textarea class="io" id="import-text" placeholder="ICEBREATH-EXPORT …"></textarea>
+    <div style="height:10px"></div>
+    <button class="primary" id="btn-import-run">Übernehmen</button>
+    <p class="subtitle" id="import-result" style="margin:10px 0 0"></p>
+    <div style="flex:1"></div>
+    <button class="secondary" id="btn-import-back">Zurück</button>
   </div>
 
   <!-- History -->
@@ -584,7 +899,8 @@
     <h3>Letzte Sessions</h3>
     <div class="history-list" id="history-list"></div>
 
-    <div style="height:10px"></div>
+    <div style="height:14px"></div>
+    <button class="secondary export-btn" data-export-today>Heute für Health-OS kopieren</button>
     <button class="secondary" id="btn-history-back">Zurück</button>
   </div>
 
@@ -596,6 +912,18 @@
     <div class="buttons">
       <button class="secondary" id="confirm-no">Abbrechen</button>
       <button class="secondary danger" id="confirm-yes">Ja</button>
+    </div>
+  </div>
+</div>
+
+<div class="confirm-backdrop" id="export-backdrop">
+  <div class="confirm-box">
+    <div class="setting-label">Für den Health-OS-Chat</div>
+    <pre class="export" id="export-text"></pre>
+    <p class="subtitle" id="export-status" style="margin:0 0 12px"></p>
+    <div class="buttons">
+      <button class="secondary" id="export-close">Schließen</button>
+      <button class="secondary" id="export-copy">Kopieren</button>
     </div>
   </div>
 </div>
@@ -776,7 +1104,8 @@
     if (wakeLock) { try { wakeLock.release(); } catch (e) {} wakeLock = null; }
   }
   document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'visible' && state.screen === 'session' && session) {
+    if (document.visibilityState === 'visible' &&
+        ((state.screen === 'session' && session) || (state.screen === 'whsession' && wh))) {
       requestWakeLock();
       // Nach Anruf/App-Wechsel kann der AudioContext suspendiert sein -
       // ohne resume() blieben die Toene fuer den Rest der Session stumm.
@@ -824,11 +1153,25 @@
   }
 
   window.addEventListener('popstate', function () {
+    closeExport();
     if (state.screen === 'session' && session) {
       try { history.pushState({ screen: 'session' }, ''); } catch (e) {}
       cancelSession();
       return;
     }
+    if (state.screen === 'whsession' && wh) {
+      try { history.pushState({ screen: 'whsession' }, ''); } catch (e) {}
+      whCancel();
+      return;
+    }
+    if (state.screen === 'wh-safety' && whSafetyMode === 'settings') {
+      try { history.pushState({ screen: 'wh-settings' }, ''); } catch (e) {}
+      showScreen('wh-settings', { pushHistory: false });
+      return;
+    }
+    // Kaelte-Timer nicht unsichtbar weiterlaufen lassen - wie beim
+    // Zurueck-Knopf stoppen, damit auch die Bestzeit gespeichert wird.
+    if (state.screen === 'wh-cold' && cold.running) toggleCold();
     showScreen('home', { pushHistory: false });
     renderHome();
   });
@@ -925,13 +1268,16 @@
   }
 
   // ---------- Streak ----------
-  function distinctSortedDayKeys() {
+  // Ohne Argument zaehlen Technik- UND Wim-Hof-Sessions (Home/Verlauf: "habe
+  // ich heute geatmet?"); die Wim-Hof-Bestenliste und ihre Abzeichen geben
+  // whSessions mit, damit der aus Ice Breath uebernommene Streak gleich bleibt.
+  function distinctSortedDayKeys(list) {
     var set = {};
-    sessions.forEach(function (s) { set[dayKey(s.endedAt)] = true; });
+    (list || sessions.concat(whSessions)).forEach(function (s) { set[dayKey(s.endedAt)] = true; });
     return Object.keys(set).sort();
   }
-  function longestStreak() {
-    var days = distinctSortedDayKeys(), best = 0, cur = 0, prev = null;
+  function longestStreak(list) {
+    var days = distinctSortedDayKeys(list), best = 0, cur = 0, prev = null;
     days.forEach(function (k) {
       var d = dayKeyToLocalDate(k);
       cur = (prev && Math.round((d - prev) / 86400000) === 1) ? cur + 1 : 1;
@@ -940,8 +1286,8 @@
     });
     return best;
   }
-  function currentStreak() {
-    var days = distinctSortedDayKeys();
+  function currentStreak(list) {
+    var days = distinctSortedDayKeys(list);
     if (!days.length) return 0;
     var todayKey = dayKey(Date.now());
     var gapFromToday = Math.round((dayKeyToLocalDate(todayKey) - dayKeyToLocalDate(days[days.length - 1])) / 86400000);
@@ -1078,11 +1424,604 @@
   // ---------- Session render loop ----------
   function loop() {
     requestAnimationFrame(loop);
+    if (state.screen === 'whsession' && wh) { whTick(); return; }
     if (state.screen !== 'session' || !session) return;
     if (session.stage === 'ready') tickReady();
     else tickActive();
   }
   requestAnimationFrame(loop);
+
+  // ======================================================================
+  // ---------- Wim Hof (aus ice-breath uebernommen, v2.0) ----------
+  // Eigener Sitzungstyp mit eigener Engine: Atemzuege zaehlen, offener
+  // Atem-Halt bis zum Antippen, Erholungsatem, Ausatmen-Uebergang. Passt
+  // nicht ins Phasen-Schema von TECHNIQUES, weil der Halt keine feste Dauer
+  // hat. Eigene Keys breathewell.wimhof.*.v1; das Datenmodell ist 1:1 das
+  // von ice-breath (wimhof.*.v1), damit der Import ohne Umrechnung geht.
+  // Wie bei den Techniken schreibt nur whFinish() einen Record, whCancel() nie.
+  var WH_DEFAULTS = { breathsPerRound: 30, roundCount: 3, inhaleMs: 1500, exhaleMs: 1500, recoveryHoldSec: 15 };
+  var WH_STEPPER_META = {
+    breathsPerRound: { step: 5, min: 10, max: 60, display: function (v) { return String(v); } },
+    roundCount: { step: 1, min: 1, max: 6, display: function (v) { return String(v); } },
+    inhaleMs: { step: 250, min: 500, max: 4000, display: function (v) { return (v / 1000) + ' s'; } },
+    exhaleMs: { step: 250, min: 500, max: 4000, display: function (v) { return (v / 1000) + ' s'; } },
+    recoveryHoldSec: { step: 5, min: 5, max: 30, display: function (v) { return v + ' s'; } }
+  };
+  var whSettings = Object.assign({}, WH_DEFAULTS, loadJSON('breathewell.wimhof.settings.v1', {}));
+  var whSessions = loadJSON('breathewell.wimhof.sessions.v1', []);
+  var whBadgesSeen = loadJSON('breathewell.wimhof.badgesSeen.v1', []);
+  var whColdBestMs = loadJSON('breathewell.wimhof.coldBest.v1', 0);
+  function persistWhSettings() { saveJSON('breathewell.wimhof.settings.v1', whSettings); }
+  function persistWhSessions() { saveJSON('breathewell.wimhof.sessions.v1', whSessions); }
+  function persistWhBadgesSeen() { saveJSON('breathewell.wimhof.badgesSeen.v1', whBadgesSeen); }
+  function persistWhColdBest() { saveJSON('breathewell.wimhof.coldBest.v1', whColdBestMs); }
+  function whSafetyAccepted() { return loadJSON('breathewell.wimhof.safetyAccepted.v1', null) === '1'; }
+
+  function formatClockMs(ms) {
+    var sec = Math.max(0, Math.floor(ms / 1000));
+    return Math.floor(sec / 60) + ':' + pad2(sec % 60);
+  }
+  function mean(nums) {
+    if (!nums.length) return 0;
+    return nums.reduce(function (a, b) { return a + b; }, 0) / nums.length;
+  }
+  function monthKey(ms) { var d = new Date(ms); return d.getFullYear() + '-' + pad2(d.getMonth() + 1); }
+  function monthKeyLabel(k) {
+    var p = k.split('-').map(Number);
+    return new Date(p[0], p[1] - 1, 1).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' });
+  }
+
+  // Wim-Hof-eigene Toene/Vibrationen (aus ice-breath); Ton/Vibration an/aus
+  // kommt aus den allgemeinen Einstellungen.
+  function cueRecoveryTick() { tone(880, 880, 0.08, 'sine', 0.4); }
+  function cueRecoveryDone() { tone(660, 990, 0.5, 'sine', 0.55); }
+  function cueBadge() { tone(523, 784, 0.45, 'triangle', 0.5); }
+  var WH_VIB = {
+    inhale: [50], exhale: [25], holdStart: [200, 80, 200],
+    recoveryTick: [15], recoveryDone: [300, 100, 300, 100, 300]
+  };
+
+  // --- Badges ---
+  var WH_BADGES = [
+    { id: 'first_session', label: 'Erste Session gemeistert', check: function (ctx) { return ctx.count >= 1; } },
+    { id: 'ten_sessions', label: '10 Sessions absolviert', check: function (ctx) { return ctx.count >= 10; } },
+    { id: 'streak_7', label: '7 Tage Streak', check: function (ctx) { return ctx.longestStreak >= 7; } },
+    { id: 'streak_30', label: '30 Tage Streak', check: function (ctx) { return ctx.longestStreak >= 30; } },
+    { id: 'hold_2min', label: 'Über 2 Minuten Atem angehalten', check: function (ctx) { return ctx.bestHoldMs >= 120000; } },
+    { id: 'hold_3min', label: 'Über 3 Minuten Atem angehalten', check: function (ctx) { return ctx.bestHoldMs >= 180000; } }
+  ];
+  function whUpdateBadges() {
+    var bestHoldMs = 0;
+    whSessions.forEach(function (s) { bestHoldMs = Math.max(bestHoldMs, whLongestMs(s)); });
+    var ctx = { count: whSessions.length, longestStreak: longestStreak(whSessions), bestHoldMs: bestHoldMs };
+    var newly = [];
+    WH_BADGES.forEach(function (b) {
+      if (b.check(ctx) && whBadgesSeen.indexOf(b.id) === -1) { whBadgesSeen.push(b.id); newly.push(b); }
+    });
+    if (newly.length) persistWhBadgesSeen();
+    return newly;
+  }
+
+  // --- Kennzahlen (aeltere ice-breath-Records haben teils nur rounds) ---
+  function whAvgMs(s) {
+    if (typeof s.avgRetentionMs === 'number') return s.avgRetentionMs;
+    return mean(s.rounds.map(function (r) { return r.retentionMs; }));
+  }
+  function whLongestMs(s) {
+    if (typeof s.longestRetentionMs === 'number') return s.longestRetentionMs;
+    return Math.max.apply(null, s.rounds.map(function (r) { return r.retentionMs; }).concat([0]));
+  }
+  function whDurationMs(s) {
+    return typeof s.totalDurationMs === 'number' ? s.totalDurationMs : s.endedAt - s.startedAt;
+  }
+  function whTop(n, valueFn) {
+    return whSessions.slice().sort(function (a, b) { return valueFn(b) - valueFn(a); }).slice(0, n);
+  }
+  function whBestAvgByMonth() {
+    var map = {};
+    whSessions.forEach(function (s) {
+      var k = monthKey(s.startedAt), avg = whAvgMs(s);
+      if (!map[k] || avg > map[k].bestAvgMs) map[k] = { monthKey: k, bestAvgMs: avg };
+    });
+    return Object.keys(map).map(function (k) { return map[k]; }).sort(function (a, b) { return b.monthKey.localeCompare(a.monthKey); });
+  }
+  // Geschaetzte Dauer fuer die Home-Karte: Atmung + Erholungsatem + Uebergang
+  // fest, der Atem-Halt nach dem letzten eigenen Ø (sonst 1 Minute).
+  function whEstimateSec() {
+    var c = whSettings;
+    var last = whSessions[whSessions.length - 1];
+    var holdSec = last ? whAvgMs(last) / 1000 : 60;
+    var perRound = c.breathsPerRound * (c.inhaleMs + c.exhaleMs) / 1000 + holdSec + c.recoveryHoldSec;
+    return 3 + c.roundCount * perRound + (c.roundCount - 1) * WH_EXHALE_GAP_MS / 1000;
+  }
+
+  // --- Session state machine ---
+  var wh = null;
+  var WH_EXHALE_GAP_MS = 2500;
+  function whElapsed() { return (Date.now() - wh.phaseStartEpoch) * FAST; }
+  function whSetPhaseClass(phase) {
+    document.getElementById('screen-whsession').className = 'screen active phase-' + phase;
+  }
+
+  function whStart() {
+    if (!whSafetyAccepted()) { openWhSafety('onboarding'); return; }
+    wh = {
+      config: {
+        breathsPerRound: whSettings.breathsPerRound, roundCount: whSettings.roundCount,
+        inhaleMs: whSettings.inhaleMs, exhaleMs: whSettings.exhaleMs, recoveryHoldSec: whSettings.recoveryHoldSec
+      },
+      startedAt: Date.now(), roundIndex: 0, phase: 'ready', phaseStartEpoch: Date.now(),
+      breathIndex: -1, breathSubPhase: null, retentionStartEpoch: 0, rounds: [],
+      _lastRetentionSecShown: null, _lastRecoveryTickSec: null
+    };
+    audioInit();
+    requestWakeLock();
+    document.getElementById('screen-whsession').className = 'screen phase-ready';
+    document.getElementById('wh-ready-round-num').textContent = '1';
+    showScreen('whsession');
+    whRenderRoundIndicator();
+  }
+  function whRenderRoundIndicator() {
+    document.getElementById('wh-round-indicator').textContent = 'Runde ' + (wh.roundIndex + 1) + '/' + wh.config.roundCount;
+  }
+
+  function whTick() {
+    if (wh.phase === 'ready') whTickReady();
+    else if (wh.phase === 'breathing') whTickBreathing();
+    else if (wh.phase === 'retention') whTickRetention();
+    else if (wh.phase === 'recoveryHold') whTickRecovery();
+    else if (wh.phase === 'exhaleGap') { if (whElapsed() >= WH_EXHALE_GAP_MS) whBeginRound(); }
+  }
+
+  function whTickReady() {
+    var elapsed = whElapsed();
+    document.getElementById('wh-ready-count').textContent = String(Math.max(1, Math.ceil((READY_MS - elapsed) / 1000)));
+    if (elapsed >= READY_MS) whBeginRound();
+  }
+
+  function whBeginRound() {
+    wh.phase = 'breathing';
+    wh.phaseStartEpoch = Date.now();
+    wh.breathIndex = -1;
+    wh.breathSubPhase = null;
+    whSetPhaseClass('breathing');
+    document.getElementById('wh-skip-hint').style.display = 'none';
+    whRenderRoundIndicator();
+  }
+
+  // Ab der Haelfte der Atemzuege darf man per Tap schon in den Atem-Halt.
+  function whSkipThreshold(cfg) { return Math.max(1, Math.ceil(cfg.breathsPerRound / 2)); }
+
+  function whTickBreathing() {
+    var cfg = wh.config;
+    var elapsed = whElapsed();
+    var cycleMs = cfg.inhaleMs + cfg.exhaleMs;
+    if (elapsed >= cfg.breathsPerRound * cycleMs) {
+      wh.breathIndex = cfg.breathsPerRound - 1;   // alle Zuege geatmet (auch wenn ein Frame welche uebersprang)
+      whBeginRetention();
+      return;
+    }
+    var idx = Math.min(cfg.breathsPerRound - 1, Math.floor(elapsed / cycleMs));
+    var inCycle = elapsed - idx * cycleMs;
+    var sub = inCycle < cfg.inhaleMs ? 'inhale' : 'exhale';
+    if (idx !== wh.breathIndex || sub !== wh.breathSubPhase) {
+      wh.breathIndex = idx;
+      wh.breathSubPhase = sub;
+      if (sub === 'inhale') { cueInhale(); vibrate(WH_VIB.inhale); } else { cueExhale(); vibrate(WH_VIB.exhale); }
+      document.getElementById('wh-breath-counter').textContent = 'Atemzug ' + (idx + 1) + ' / ' + cfg.breathsPerRound;
+      document.getElementById('wh-pacer-label').textContent = sub === 'inhale' ? 'Einatmen' : 'Loslassen';
+      document.getElementById('wh-pacer-circle').classList.toggle('sub-exhale', sub === 'exhale');
+      document.getElementById('wh-skip-hint').style.display = (idx + 1) >= whSkipThreshold(cfg) ? 'block' : 'none';
+    }
+    var t = sub === 'inhale' ? inCycle / cfg.inhaleMs : (inCycle - cfg.inhaleMs) / cfg.exhaleMs;
+    var scale = sub === 'inhale' ? 0.55 + 0.45 * easeInOut(t) : 1.0 - 0.45 * easeInOut(t);
+    document.getElementById('wh-pacer-circle').style.transform = 'scale(' + scale.toFixed(3) + ')';
+  }
+
+  function whBeginRetention() {
+    wh.phase = 'retention';
+    wh.retentionStartEpoch = Date.now();
+    wh._lastRetentionSecShown = -1;
+    whSetPhaseClass('retention');
+    document.getElementById('wh-retention-clock').textContent = '0:00';
+    // Holds der schon abgeschlossenen Runden als Chips - stehen fest, also
+    // einmal pro Phasenwechsel rendern statt im loop().
+    document.getElementById('wh-retention-history').innerHTML = wh.rounds.map(function (r, i) {
+      return '<span class="retention-chip"><span class="n">' + (i + 1) + ' ·</span>' + formatClockMs(r.retentionMs) + '</span>';
+    }).join('');
+    cueHoldStart(); vibrate(WH_VIB.holdStart);
+  }
+  function whTickRetention() {
+    var sec = Math.floor((Date.now() - wh.retentionStartEpoch) * FAST / 1000);
+    if (sec !== wh._lastRetentionSecShown) {
+      wh._lastRetentionSecShown = sec;
+      document.getElementById('wh-retention-clock').textContent = formatClock(sec);
+    }
+  }
+  function whEndRetention() {
+    if (!wh || wh.phase !== 'retention') return;
+    var retentionMs = (Date.now() - wh.retentionStartEpoch) * FAST;
+    wh.rounds.push({ retentionMs: Math.round(retentionMs), recoveryHoldMs: 0, breathsCompleted: wh.breathIndex + 1 });
+    wh.phase = 'recoveryHold';
+    wh.phaseStartEpoch = Date.now();
+    wh._lastRecoveryTickSec = null;
+    whSetPhaseClass('recovery');
+    document.getElementById('wh-recovery-clock').textContent = String(wh.config.recoveryHoldSec);
+    document.getElementById('wh-recovery-fill').style.width = '0%';
+  }
+  function whTickRecovery() {
+    var cfg = wh.config;
+    var elapsedMs = whElapsed();
+    var totalMs = cfg.recoveryHoldSec * 1000;
+    var remainingSec = Math.ceil(Math.max(0, totalMs - elapsedMs) / 1000);
+    document.getElementById('wh-recovery-clock').textContent = String(remainingSec);
+    document.getElementById('wh-recovery-fill').style.width = (Math.min(1, elapsedMs / totalMs) * 100) + '%';
+    if (remainingSec <= 3 && remainingSec >= 1 && remainingSec !== wh._lastRecoveryTickSec) {
+      wh._lastRecoveryTickSec = remainingSec;
+      cueRecoveryTick(); vibrate(WH_VIB.recoveryTick);
+    }
+    if (elapsedMs < totalMs) return;
+    cueRecoveryDone(); vibrate(WH_VIB.recoveryDone);
+    wh.rounds[wh.rounds.length - 1].recoveryHoldMs = totalMs;
+    if (wh.roundIndex >= cfg.roundCount - 1) { whFinish(); return; }
+    // Erst ausatmen, sonst beginnt die naechste Runde mitten in der gehaltenen Einatmung.
+    wh.roundIndex++;
+    wh.phase = 'exhaleGap';
+    wh.phaseStartEpoch = Date.now();
+    whSetPhaseClass('exhale');
+    whRenderRoundIndicator();
+    document.getElementById('wh-exhale-next-round').textContent = String(wh.roundIndex + 1);
+    var circle = document.getElementById('wh-exhale-circle');
+    circle.style.transition = 'none';
+    circle.style.transform = 'scale(1)';
+    void circle.offsetWidth;
+    circle.style.transition = 'transform ' + (WH_EXHALE_GAP_MS / FAST / 1000) + 's linear';
+    circle.style.transform = 'scale(0.5)';
+  }
+
+  function whFinish() {
+    releaseWakeLock();
+    cueSessionDone(); vibrate(VIB.sessionDone);
+    var endedAt = Date.now();
+    var retentions = wh.rounds.map(function (r) { return r.retentionMs; });
+    var record = {
+      id: 's_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8),
+      startedAt: wh.startedAt, endedAt: endedAt,
+      config: wh.config, rounds: wh.rounds,
+      avgRetentionMs: Math.round(mean(retentions)),
+      longestRetentionMs: Math.max.apply(null, retentions.concat([0])),
+      totalDurationMs: endedAt - wh.startedAt
+    };
+    whSessions.push(record);
+    persistWhSessions();
+    settings.lastTechniqueId = 'wimhof';
+    persistSettings();
+    var newBadges = whUpdateBadges();
+    wh = null;
+    whRenderSummary(record, newBadges);
+    showScreen('wh-summary');
+  }
+
+  function whCancel() {
+    confirmDialog('Session wirklich abbrechen? Der Fortschritt wird nicht gespeichert.', function () {
+      releaseWakeLock();
+      wh = null;
+      goHome();
+    });
+  }
+
+  document.getElementById('screen-whsession').addEventListener('click', function (e) {
+    if (!wh || e.target.closest('#btn-wh-cancel')) return;
+    if (wh.phase === 'retention') { whEndRetention(); return; }
+    if (wh.phase === 'breathing' && (wh.breathIndex + 1) >= whSkipThreshold(wh.config)) whBeginRetention();
+  });
+  document.getElementById('btn-wh-cancel').addEventListener('click', whCancel);
+
+  // --- Summary ---
+  function whRenderSummary(record, newBadges) {
+    document.getElementById('wh-summary-avg').textContent = formatClockMs(record.avgRetentionMs);
+    var badgeWrap = document.getElementById('wh-summary-badges');
+    badgeWrap.innerHTML = '';
+    if (newBadges.length) {
+      cueBadge();
+      newBadges.forEach(function (b) {
+        var el = document.createElement('div');
+        el.className = 'badge-toast';
+        el.innerHTML = '<div class="t">🏅 Neuer Erfolg</div><div>' + b.label + '</div>';
+        badgeWrap.appendChild(el);
+      });
+    }
+    document.getElementById('wh-summary-rounds').innerHTML = record.rounds.map(function (r, i) {
+      return '<div class="round-item"><span class="label">Runde ' + (i + 1) + '</span><span class="val">' + formatClockMs(r.retentionMs) + '</span></div>';
+    }).join('');
+    document.getElementById('wh-summary-duration').textContent = formatDurationLong(record.totalDurationMs / 1000);
+  }
+  document.getElementById('btn-wh-summary-done').addEventListener('click', goHome);
+
+  // --- Sicherheitshinweise ---
+  // 'onboarding': vor der allerersten Wim-Hof-Session, "Verstanden" startet sie.
+  // 'settings': nur lesen, Zurueck fuehrt in die Wim-Hof-Einstellungen.
+  var whSafetyMode = 'onboarding';
+  function openWhSafety(mode) {
+    whSafetyMode = mode;
+    document.getElementById('btn-wh-safety-accept').style.display = mode === 'onboarding' ? '' : 'none';
+    document.getElementById('btn-wh-safety-back').style.display = mode === 'settings' ? '' : 'none';
+    showScreen('wh-safety');
+  }
+  document.getElementById('btn-wh-safety-accept').addEventListener('click', function () {
+    saveJSON('breathewell.wimhof.safetyAccepted.v1', '1');
+    whStart();
+  });
+  document.getElementById('btn-wh-safety-back').addEventListener('click', function () {
+    showScreen('wh-settings', { pushHistory: false });
+  });
+
+  // --- Einstellungen ---
+  function renderWhSettings() {
+    Object.keys(WH_STEPPER_META).forEach(function (key) {
+      document.getElementById('wh-value-' + key).textContent = WH_STEPPER_META[key].display(whSettings[key]);
+    });
+  }
+  document.querySelectorAll('[data-wh-step]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var key = btn.getAttribute('data-wh-step');
+      var meta = WH_STEPPER_META[key];
+      var dir = parseInt(btn.getAttribute('data-dir'), 10);
+      whSettings[key] = Math.max(meta.min, Math.min(meta.max, whSettings[key] + dir * meta.step));
+      persistWhSettings();
+      renderWhSettings();
+    });
+  });
+  document.getElementById('btn-wh-open-safety').addEventListener('click', function () { openWhSafety('settings'); });
+  document.getElementById('btn-wh-clear').addEventListener('click', function () {
+    confirmDialog('Gesamten Wim-Hof-Verlauf, Bestenlisten und Abzeichen löschen?', function () {
+      whSessions = []; whBadgesSeen = [];
+      persistWhSessions(); persistWhBadgesSeen();
+      renderHome();
+    });
+  });
+  document.getElementById('btn-wh-settings-back').addEventListener('click', goHome);
+
+  // --- Verlauf & Bestenliste ---
+  function renderLbList(elId, items, valueFn, labelFn) {
+    var el = document.getElementById(elId);
+    if (!items.length) { el.innerHTML = '<div class="empty-hint" style="margin-top:6px">Noch keine Daten.</div>'; return; }
+    el.innerHTML = items.map(function (item, i) {
+      return '<div class="lb-item"><span class="lb-rank">' + (i + 1) + '</span>' +
+        '<span class="lb-main"><span class="lb-date">' + labelFn(item) + '</span></span>' +
+        '<span class="lb-val">' + valueFn(item) + '</span></div>';
+    }).join('');
+  }
+  function renderWhHoldsChart() {
+    var canvas = document.getElementById('wh-holds-chart');
+    var dpr = window.devicePixelRatio || 1;
+    var cssW = canvas.clientWidth || 300, cssH = 110;
+    canvas.width = cssW * dpr; canvas.height = cssH * dpr;
+    var ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    var holds = [];
+    whSessions.slice(-6).forEach(function (s) { s.rounds.forEach(function (r) { holds.push(r.retentionMs); }); });
+    holds = holds.slice(-14);
+    if (!holds.length) return;
+    var max = Math.max.apply(null, holds);
+    var barW = canvas.width / holds.length;
+    ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#7C6FF0';
+    holds.forEach(function (ms, i) {
+      var barH = max > 0 ? (ms / max) * (canvas.height - 8 * dpr) : 0;
+      ctx.fillRect(i * barW + barW * 0.15, canvas.height - barH, barW * 0.7, barH);
+    });
+  }
+  function renderWhHistory() {
+    document.getElementById('wh-lb-current-streak').textContent = currentStreak(whSessions) + ' Tage';
+    document.getElementById('wh-lb-longest-streak').textContent = 'Bestwert: ' + longestStreak(whSessions) + ' Tage';
+    var byDate = function (s) { return formatDateTime(s.startedAt); };
+    renderLbList('wh-lb-avg-sessions', whTop(5, whAvgMs), function (s) { return formatClockMs(whAvgMs(s)); }, byDate);
+    renderLbList('wh-lb-avg-months', whBestAvgByMonth().slice(0, 6),
+      function (m) { return formatClockMs(m.bestAvgMs); }, function (m) { return monthKeyLabel(m.monthKey); });
+    renderLbList('wh-lb-longest-duration', whTop(5, whDurationMs), function (s) { return formatDurationLong(whDurationMs(s) / 1000); }, byDate);
+    renderLbList('wh-lb-longest-hold', whTop(5, whLongestMs), function (s) { return formatClockMs(whLongestMs(s)); }, byDate);
+    renderWhHoldsChart();
+    document.getElementById('wh-badge-list').innerHTML = WH_BADGES.map(function (b) {
+      var got = whBadgesSeen.indexOf(b.id) !== -1;
+      return '<div class="badge-row' + (got ? '' : ' locked') + '">' + (got ? '🏅' : '🔒') + ' <span>' + b.label + '</span></div>';
+    }).join('');
+    var list = document.getElementById('wh-history-list');
+    list.innerHTML = !whSessions.length
+      ? '<div class="empty-hint">Noch keine Wim-Hof-Sessions aufgezeichnet.</div>'
+      : whSessions.slice().reverse().map(function (s) {
+          return '<div class="history-item"><div class="row1"><span>' + runden(s.rounds.length) + '</span><span>Ø ' + formatClockMs(whAvgMs(s)) + '</span></div>' +
+            '<div class="row2"><span>' + formatDateTime(s.startedAt) + '</span><span>' + formatDurationLong(whDurationMs(s) / 1000) + '</span></div></div>';
+        }).join('');
+  }
+  document.querySelectorAll('[data-wh-tab]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      document.querySelectorAll('[data-wh-tab]').forEach(function (b) { b.classList.toggle('active', b === btn); });
+      document.querySelectorAll('#screen-wh-history .tab-panel').forEach(function (p) { p.classList.remove('active'); });
+      document.getElementById('wh-tab-' + btn.getAttribute('data-wh-tab')).classList.add('active');
+      // Chart war evtl. im versteckten Tab gemessen (clientWidth 0) - jetzt neu.
+      if (btn.getAttribute('data-wh-tab') === 'leaderboards') renderWhHoldsChart();
+    });
+  });
+  document.getElementById('btn-wh-history-back').addEventListener('click', goHome);
+
+  // --- Kaelte-Timer ---
+  var cold = { running: false, startEpoch: 0, timer: null };
+  function renderColdBest() {
+    document.getElementById('wh-cold-best').textContent = whColdBestMs > 0 ? 'Bestzeit: ' + formatClockMs(whColdBestMs) : 'Noch keine Bestzeit';
+  }
+  function toggleCold() {
+    var btn = document.getElementById('btn-wh-cold-toggle');
+    if (!cold.running) {
+      cold.running = true; cold.startEpoch = Date.now();
+      document.getElementById('wh-cold-clock').textContent = '0:00';
+      cold.timer = setInterval(function () {
+        document.getElementById('wh-cold-clock').textContent = formatClockMs(Date.now() - cold.startEpoch);
+      }, 200);
+      btn.textContent = 'Stop'; btn.classList.add('danger');
+    } else {
+      cold.running = false; clearInterval(cold.timer);
+      var elapsed = Date.now() - cold.startEpoch;
+      if (elapsed > whColdBestMs) { whColdBestMs = elapsed; persistWhColdBest(); }
+      renderColdBest();
+      btn.textContent = 'Start'; btn.classList.remove('danger');
+    }
+  }
+  document.getElementById('btn-wh-cold-toggle').addEventListener('click', toggleCold);
+  document.getElementById('btn-wh-cold-back').addEventListener('click', function () {
+    if (cold.running) toggleCold();
+    goHome();
+  });
+
+  // --- Home-Karte ---
+  document.getElementById('btn-wh-start').addEventListener('click', whStart);
+  document.getElementById('btn-wh-settings').addEventListener('click', function () { renderWhSettings(); showScreen('wh-settings'); });
+  // Erst anzeigen, dann rendern: das Holds-Chart misst canvas.clientWidth.
+  document.getElementById('btn-wh-history').addEventListener('click', function () { showScreen('wh-history'); renderWhHistory(); });
+  document.getElementById('btn-wh-cold').addEventListener('click', function () { renderColdBest(); showScreen('wh-cold'); });
+
+  // ======================================================================
+  // ---------- Text-Export fuer den Health-OS-Chat ----------
+  // Format passend zum Skill health-os-debrief (Abschnitt "Atmung:
+  // Breathe-Well-App"): Kopfzeile ATMUNG + Datum, eine Zeile je Session,
+  // dann ein JSON-Block mit den Feldern fuer das Tagesdokument. Immer der
+  // ganze Tag, damit mehrfaches Kopieren nichts doppelt zaehlt.
+  var WEEKDAYS = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+  function hhmm(ms) { var d = new Date(ms); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
+  function minutesOf(ms) { return Math.max(1, Math.round(ms / 60000)); }
+  function runden(n) { return n + (n === 1 ? ' Runde' : ' Runden'); }
+  function dayExportText(key) {
+    var entries = [];
+    sessions.forEach(function (s) { if (dayKey(s.endedAt) === key) entries.push({ kind: 'tech', s: s }); });
+    whSessions.forEach(function (s) { if (dayKey(s.endedAt) === key) entries.push({ kind: 'wh', s: s }); });
+    if (!entries.length) return null;
+    entries.sort(function (a, b) { return a.s.startedAt - b.s.startedAt; });
+    var d = dayKeyToLocalDate(key);
+    var lines = ['ATMUNG ' + key + ' (' + WEEKDAYS[d.getDay()] + ')'];
+    var parts = [], totalMin = 0, holds = [];
+    entries.forEach(function (e) {
+      var s = e.s;
+      if (e.kind === 'wh') {
+        var min = minutesOf(whDurationMs(s));
+        var rh = s.rounds.map(function (r) { return r.retentionMs; });
+        holds = holds.concat(rh);
+        var breaths = s.config && s.config.breathsPerRound ? ' × ' + s.config.breathsPerRound + ' Atemzüge' : '';
+        lines.push(hhmm(s.startedAt) + ' Wim Hof: ' + runden(s.rounds.length) + breaths +
+          ', Ø Hold ' + formatClockMs(whAvgMs(s)) + ', längster ' + formatClockMs(whLongestMs(s)) +
+          ' (Holds ' + rh.map(formatClockMs).join(', ') + ') | ' + min + ' min');
+        parts.push('Wim Hof ' + runden(s.rounds.length) + ', Ø Hold ' + formatClockMs(whAvgMs(s)));
+        totalMin += min;
+      } else {
+        var m = minutesOf(s.endedAt - s.startedAt);
+        lines.push(hhmm(s.startedAt) + ' ' + techniqueLabel(s.techniqueId) + ': ' + runden(s.completedRounds) + ' | ' + m + ' min');
+        parts.push(techniqueLabel(s.techniqueId) + ' ' + m + ' min');
+        totalMin += m;
+      }
+    });
+    var json = { datum: key, atmung_ok: true, atmung: parts.join('; '), atmung_min: totalMin };
+    if (holds.length) {
+      json.wimhof_hold_avg_s = Math.round(mean(holds) / 1000);
+      json.wimhof_hold_max_s = Math.round(Math.max.apply(null, holds) / 1000);
+    }
+    lines.push('ATMUNG-JSON-START', JSON.stringify(json), 'ATMUNG-JSON-ENDE');
+    return lines.join('\n');
+  }
+
+  function copyText(text, done) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed'; ta.style.opacity = '0'; ta.style.userSelect = 'text';
+    document.body.appendChild(ta);
+    ta.select(); ta.setSelectionRange(0, text.length);
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) {}
+    ta.remove();
+    if (!ok && navigator.clipboard) { navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(false); }); return; }
+    done(ok);
+  }
+
+  function openExport(key) {
+    var text = dayExportText(key);
+    document.getElementById('export-text').textContent = text || 'Heute noch keine Session.';
+    document.getElementById('export-copy').style.display = text ? '' : 'none';
+    document.getElementById('export-status').textContent = '';
+    document.getElementById('export-backdrop').classList.add('active');
+    if (text) {
+      copyText(text, function (ok) {
+        document.getElementById('export-status').textContent = ok
+          ? 'Kopiert ✓ Jetzt im Health-OS-Chat einfügen.'
+          : 'Automatisches Kopieren ging nicht – Text lange drücken und markieren.';
+      });
+    }
+  }
+  function closeExport() { document.getElementById('export-backdrop').classList.remove('active'); }
+  document.querySelectorAll('[data-export-today]').forEach(function (btn) {
+    btn.addEventListener('click', function () { openExport(dayKey(Date.now())); });
+  });
+  document.getElementById('export-close').addEventListener('click', closeExport);
+  document.getElementById('export-copy').addEventListener('click', function () {
+    copyText(document.getElementById('export-text').textContent, function (ok) {
+      document.getElementById('export-status').textContent = ok ? 'Kopiert ✓' : 'Kopieren fehlgeschlagen.';
+    });
+  });
+
+  // ======================================================================
+  // ---------- Import aus Ice Breath ----------
+  // Ice Breath laeuft als eigenes APK-Paket (com.daniel.icebreath) mit eigenem
+  // localStorage - Breathe Well kommt da nicht heran. Ice Breath ab 1.9 kopiert
+  // deshalb alle wimhof.*-Daten als Text "ICEBREATH-EXPORT {json}" in die
+  // Zwischenablage, hier wird er eingefuegt und zusammengefuehrt. Sessions
+  // werden per id dedupliziert, ein zweiter Import aendert also nichts.
+  function importIceBreath(raw) {
+    var start = raw.indexOf('{'), end = raw.lastIndexOf('}');
+    if (start < 0 || end < start) throw new Error('Kein Ice-Breath-Export erkannt.');
+    var data;
+    try { data = JSON.parse(raw.slice(start, end + 1)); } catch (e) { throw new Error('Text unvollständig – bitte nochmal komplett kopieren.'); }
+    if (!data || data.app !== 'icebreath' || !Array.isArray(data.sessions)) throw new Error('Kein Ice-Breath-Export erkannt.');
+    var have = {};
+    whSessions.forEach(function (s) { have[s.id] = true; });
+    var added = 0, dup = 0;
+    data.sessions.forEach(function (s) {
+      if (!s || !Array.isArray(s.rounds) || typeof s.startedAt !== 'number' || typeof s.endedAt !== 'number') return;
+      if (!s.id) s.id = 's_' + s.startedAt;
+      if (have[s.id]) { dup++; return; }
+      have[s.id] = true;
+      whSessions.push(s);
+      added++;
+    });
+    whSessions.sort(function (a, b) { return a.startedAt - b.startedAt; });
+    (data.badgesSeen || []).forEach(function (b) {
+      if (typeof b === 'string' && whBadgesSeen.indexOf(b) === -1) whBadgesSeen.push(b);
+    });
+    if (typeof data.coldBestMs === 'number' && data.coldBestMs > whColdBestMs) whColdBestMs = data.coldBestMs;
+    // Atem-Einstellungen nur uebernehmen, wenn sie gueltig sind (gleiche Grenzen wie die Stepper).
+    if (data.settings) {
+      Object.keys(WH_STEPPER_META).forEach(function (k) {
+        var v = data.settings[k], meta = WH_STEPPER_META[k];
+        if (typeof v === 'number' && v >= meta.min && v <= meta.max) whSettings[k] = v;
+      });
+    }
+    if (data.onboardingAccepted) saveJSON('breathewell.wimhof.safetyAccepted.v1', '1');
+    persistWhSessions(); persistWhBadgesSeen(); persistWhColdBest(); persistWhSettings();
+    whUpdateBadges();
+    return { added: added, dup: dup };
+  }
+  document.getElementById('btn-open-import').addEventListener('click', function () {
+    document.getElementById('import-text').value = '';
+    document.getElementById('import-result').textContent = '';
+    showScreen('import');
+  });
+  document.getElementById('btn-import-run').addEventListener('click', function () {
+    var out = document.getElementById('import-result');
+    try {
+      var r = importIceBreath(document.getElementById('import-text').value);
+      out.textContent = '✓ ' + r.added + ' Sessions übernommen' + (r.dup ? ', ' + r.dup + ' waren schon da' : '') +
+        '. Bestenliste, Abzeichen, Kälte-Bestzeit und Atem-Einstellungen sind jetzt unter Wim Hof.';
+    } catch (e) {
+      out.textContent = e.message;
+    }
+  });
+  document.getElementById('btn-import-back').addEventListener('click', goHome);
 
   // ---------- Home ----------
   function renderHome() {
@@ -1100,6 +2039,10 @@
     document.getElementById('tc-pattern-box').textContent = formatSecondsPattern('box');
     var ee = settings.techniqueSeconds.extendedExhale;
     document.getElementById('tc-pattern-extendedExhale').textContent = ee.inhale + ' ein, ' + ee.exhale + ' aus';
+
+    document.getElementById('wh-home-summary').textContent =
+      whSettings.roundCount + ' Runden × ' + whSettings.breathsPerRound + ' Atemzüge';
+    document.getElementById('tc-duration-wimhof').textContent = '≈ ' + formatClock(whEstimateSec());
 
     var custom = resolveTechnique('custom');
     document.getElementById('tc-duration-custom').textContent = custom.phases.length
@@ -1223,7 +2166,7 @@
     });
   });
   document.getElementById('btn-clear-history').addEventListener('click', function () {
-    confirmDialog('Gesamten Verlauf löschen?', function () {
+    confirmDialog('Verlauf der Atemtechniken löschen? Wim Hof bleibt erhalten (eigener Knopf unter Wim Hof → Anpassen).', function () {
       sessions = [];
       persistSessions();
       renderHistory(); renderHome();
@@ -1312,29 +2255,36 @@
     document.getElementById('hist-current-streak').textContent = currentStreak() + ' Tage';
     document.getElementById('hist-longest-streak').textContent = 'Bestwert: ' + longestStreak() + ' Tage';
 
-    document.getElementById('hist-total-sessions').textContent = String(sessions.length);
+    document.getElementById('hist-total-sessions').textContent = String(sessions.length + whSessions.length);
     var counts = {};
-    sessions.forEach(function (s) { counts[s.techniqueId] = (counts[s.techniqueId] || 0) + 1; });
+    sessions.forEach(function (s) { var l = techniqueLabel(s.techniqueId); counts[l] = (counts[l] || 0) + 1; });
+    if (whSessions.length) counts['Wim Hof'] = whSessions.length;
     var breakdown = document.getElementById('hist-breakdown');
     breakdown.innerHTML = '';
-    Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; }).forEach(function (id) {
+    Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; }).forEach(function (label) {
       var row = document.createElement('div');
       row.className = 'breakdown-row';
-      row.innerHTML = '<span>' + techniqueLabel(id) + '</span><span class="n">' + counts[id] + '</span>';
+      row.innerHTML = '<span>' + label + '</span><span class="n">' + counts[label] + '</span>';
       breakdown.appendChild(row);
     });
 
+    // Techniken und Wim Hof gemischt, neueste zuerst.
+    var entries = sessions.map(function (s) {
+      return { at: s.startedAt, title: techniqueLabel(s.techniqueId), right: runden(s.completedRounds), dur: s.endedAt - s.startedAt };
+    }).concat(whSessions.map(function (s) {
+      return { at: s.startedAt, title: 'Wim Hof', right: runden(s.rounds.length) + ' · Ø ' + formatClockMs(whAvgMs(s)), dur: whDurationMs(s) };
+    })).sort(function (a, b) { return b.at - a.at; });
     var list = document.getElementById('history-list');
     list.innerHTML = '';
-    if (!sessions.length) {
+    if (!entries.length) {
       list.innerHTML = '<div class="empty-hint">Noch keine Sessions aufgezeichnet.</div>';
     } else {
-      sessions.slice().reverse().slice(0, 30).forEach(function (s) {
+      entries.slice(0, 30).forEach(function (e) {
         var item = document.createElement('div');
         item.className = 'history-item';
         item.innerHTML =
-          '<div class="row1"><span>' + techniqueLabel(s.techniqueId) + '</span><span>' + s.completedRounds + ' Runden</span></div>' +
-          '<div class="row2"><span>' + formatDateTime(s.startedAt) + '</span><span>' + formatDurationLong((s.endedAt - s.startedAt) / 1000) + '</span></div>';
+          '<div class="row1"><span>' + e.title + '</span><span>' + e.right + '</span></div>' +
+          '<div class="row2"><span>' + formatDateTime(e.at) + '</span><span>' + formatDurationLong(e.dur / 1000) + '</span></div>';
         list.appendChild(item);
       });
     }
