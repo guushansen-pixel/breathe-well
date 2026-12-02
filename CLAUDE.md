@@ -98,3 +98,9 @@ Wim-Hof-Session. Ice Breath erst nach diesem Geraetetest stilllegen.
 v1.11 (code 12, 2026-11-10), Ergebnis der Code-Durchsicht: AudioContext wird beim Zurueckkehren geweckt; `applyReminderSchedule()` laeuft bei jedem App-Start (Android verwirft Alarme beim App-Update). Release-APK liegt in `apk-builder\out`. Neu gebaut mit dem
 apk-builder-Template vom selben Tag (Renderer-Absturz beendet die App nicht mehr).
 Am Geraet noch nicht getestet.
+
+Health-OS-Tagesbericht (2026-12-02): `android-src/HealthOsBridge.java` (Kopie aus
+`../health-logger`, dort das Original) liefert den heutigen Export beim
+Speichern still an HealthLog (`healthOsToday()` am Ende der Web-App). Format
+des Exports nicht aendern, ohne den Debrief-Skill mitzuziehen. Am Geraet
+ungetestet.

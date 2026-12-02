@@ -943,6 +943,7 @@
     } catch (e) { return fallback; }
   }
   function saveJSON(key, val) {
+    healthOsPush();
     try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {}
   }
 
@@ -1925,6 +1926,21 @@
     lines.push('ATMUNG-JSON-START', JSON.stringify(json), 'ATMUNG-JSON-ENDE');
     return lines.join('\n');
   }
+
+  // ---- Health-OS-Tagesbericht: heutigen Export still an HealthLog geben ----
+  // (android-src/HealthOsBridge.java -> window.HealthOS). Ohne HealthLog passiert nichts.
+  var hosTimer = 0;
+  function healthOsPush() {
+    if (!window.HealthOS) return;
+    clearTimeout(hosTimer);
+    hosTimer = setTimeout(function () { try { var t = healthOsToday(); if (t) window.HealthOS.send(dayKey(Date.now()), t); } catch (e) { /* nie die App stoeren */ } }, 1500);
+  }
+  function healthOsToday() {
+    var k = dayKey(Date.now());
+    var any = sessions.some(function (s) { return dayKey(s.endedAt) === k; }) || whSessions.some(function (s) { return dayKey(s.endedAt) === k; });
+    return any ? dayExportText(k) : '';
+  }
+  setTimeout(healthOsPush, 3000);   // auch beim Start: was heute schon da ist
 
   function copyText(text, done) {
     var ta = document.createElement('textarea');
