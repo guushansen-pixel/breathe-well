@@ -104,3 +104,5 @@ Health-OS-Tagesbericht (2026-12-02): `android-src/HealthOsBridge.java` (Kopie au
 Speichern still an HealthLog (`healthOsToday()` am Ende der Web-App). Format
 des Exports nicht aendern, ohne den Debrief-Skill mitzuziehen. Am Geraet
 ungetestet.
+
+v2.2 (code 15, 2026-12-03): Neu gebaut mit dem apk-builder-Template vom 2026-12-03: gemeinsame Sicherung über HealthLog (ab HealthLog 1.5). Die App schickt einmal am Tag beim Öffnen still ihren Datenstand an HealthLog und kann von dort wiederhergestellt werden (`AppBackup.java`). Am App-Code nichts geändert.
