@@ -116,3 +116,5 @@ v2.3 (code 16, 2026-12-04): **Resonanz** (Roadmap-Punkt 2). Kamera-Puls (Verfahr
 Test: `bwResTests()` (9/9) mit synthetischem Kamera-Signal; Finder und Puls-Session im Browser mit `window.BW_FAKE_CAM = true` durchgespielt. Gefundener Fehler, auch in koerper-labor: `rsaSwing` verwarf knappe Fenster bei krummer Atemperiode (Prüfung auf ganze Atemzüge korrigiert). **Am Gerät offen:** Kamera/Blitz in Breathe Well, Wärme bei 11 min Blitz, Signal bei echtem Finger, ob das Ergebnis über Tage stabil ist.
 
 Gerätetest 2.3 (Pixel, 2026-12-04): Finder läuft komplett durch, Kamera-Erlaubnis und Blitz gehen, Signal in allen Stufen grün. Erstes Ergebnis lag am Rand der Skala (4,5/min) – Erweiterung nach unten / Reihenfolge-Effekt prüfen.
+
+v2.4 (code 17, 2026-12-04): Nachmessung bei Randtreffer (`RES_FOLLOW` low 3,5→5 / high 7,5→6, umgekehrte Richtung gegen den Reihenfolge-Effekt; `openFinderIntro(edge)`, `settings.resonance.edge`, Knopf in der Finder-Auswertung und im Intro). Nach einer Nachmessung keine weitere. Ergebnisse aus 2.3 bekommen `edge` beim Laden abgeleitet. Selbsttest 11/11, Nachmessung im Browser mit Attrappe durchgespielt; am Gerät offen.

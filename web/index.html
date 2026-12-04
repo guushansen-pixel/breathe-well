@@ -610,9 +610,9 @@
 
   <!-- Resonanz-Finder: Erklaerung vor dem Start -->
   <div id="screen-res-intro" class="screen">
-    <h2>Resonanz-Finder</h2>
+    <h2 id="res-intro-title">Resonanz-Finder</h2>
     <div class="card">
-      <p style="margin-top:0">Bei einem bestimmten Atemtempo schwingt dein Puls am stärksten mit: dein <strong>Resonanz-Tempo</strong> (meist zwischen 4,5 und 6,5 Atemzügen pro Minute). Der Finder führt dich durch fünf Tempos, je <span id="res-intro-min">2 Minuten</span>, und misst dabei deinen Puls mit der Kamera.</p>
+      <p style="margin-top:0">Bei einem bestimmten Atemtempo schwingt dein Puls am stärksten mit: dein <strong>Resonanz-Tempo</strong> (meist zwischen 4,5 und 6,5 Atemzügen pro Minute). Der Finder führt dich durch <span id="res-intro-n">fünf Tempos</span>, je <span id="res-intro-min">2 Minuten</span>, und misst dabei deinen Puls mit der Kamera.</p>
       <ul class="disclaimer-list">
         <li>Bequem sitzen, Handy in beiden Händen oder auf dem Oberschenkel.</li>
         <li>Zeigefinger <strong>locker</strong> auf Kamera und Blitz legen (nicht drücken) und ruhig halten.</li>
@@ -623,6 +623,8 @@
     </div>
     <div style="flex:1"></div>
     <button class="primary" id="btn-res-go">Finder starten</button>
+    <div style="height:10px"></div>
+    <button class="secondary" id="btn-res-follow" style="display:none">Nachmessung</button>
     <div style="height:10px"></div>
     <button class="secondary" id="btn-res-back">Zurück</button>
   </div>
@@ -1037,6 +1039,10 @@
   var settings = Object.assign({}, DEFAULT_SETTINGS, storedSettings);
   settings.techniqueRounds = Object.assign({}, DEFAULT_SETTINGS.techniqueRounds, storedSettings.techniqueRounds || {});
   settings.resonance = Object.assign({}, DEFAULT_SETTINGS.resonance, storedSettings.resonance || {});
+  // Ergebnisse aus 2.3 kennen 'edge' noch nicht: Rand aus dem Tempo ableiten (Skala 6,5-4,5).
+  if (settings.resonance.rate && settings.resonance.edge === undefined) {
+    settings.resonance.edge = settings.resonance.rate === 4.5 ? 'low' : settings.resonance.rate === 6.5 ? 'high' : null;
+  }
   settings.customPattern = Object.assign({}, DEFAULT_SETTINGS.customPattern, storedSettings.customPattern || {});
   settings.techniqueSeconds = {};
   Object.keys(DEFAULT_SETTINGS.techniqueSeconds).forEach(function (id) {
@@ -1550,6 +1556,10 @@
   // nur Stufen mit brauchbarem Signal. Alles bleibt auf dem Geraet.
   var QS = new URLSearchParams(location.search);
   var RES_RATES = [6.5, 6, 5.5, 5, 4.5];
+  // Nachmessung (seit v2.4), wenn das Ergebnis am Rand liegt: ueber den Rand hinaus, in
+  // umgekehrter Richtung (das bisher beste Tempo kommt nicht mehr zuletzt).
+  var RES_FOLLOW = { low: [3.5, 4, 4.5, 5], high: [7.5, 7, 6.5, 6] };
+  var RES_MIN = 3.5, RES_MAX = 7.5;
   var RES_STAGE_SEC = +(QS.get('resSec') || 120), RES_SKIP = Math.min(20, RES_STAGE_SEC / 6);
   var PPG_HZ = 30, MIN_Q = 0.6, GOOD_Q = 0.8, PULSE_READY_MS = 10000;
 
@@ -1779,8 +1789,10 @@
         var r = pulseStats(S, m.t0 + RES_SKIP, m.t1, m.rate); r.rate = m.rate; return r;
       });
       var best = resonanceBest(st);
-      record.finder = { stages: st, best: best ? best.rate : null, stageSec: RES_STAGE_SEC };
-      if (best) { settings.resonance = { rate: best.rate, at: Date.now(), amp: best.amp, coh: best.coh }; persistSettings(); }
+      var rates = st.map(function (x) { return x.rate; }), lo = Math.min.apply(null, rates), hi = Math.max.apply(null, rates);
+      var edge = !best || session.follow ? null : best.rate === lo && lo > RES_MIN ? 'low' : best.rate === hi && hi < RES_MAX ? 'high' : null;
+      record.finder = { stages: st, best: best ? best.rate : null, stageSec: RES_STAGE_SEC, follow: !!session.follow, edge: edge };
+      if (best) { settings.resonance = { rate: best.rate, at: Date.now(), amp: best.amp, coh: best.coh, edge: edge }; persistSettings(); }
     } else {
       record.pulse = pulseStats(S, session.marks[0].t0 + 30, nowS(), session.rate);
     }
@@ -2268,9 +2280,9 @@
       } else {
         var m = minutesOf(s.endedAt - s.startedAt);
         if (s.finder) {
-          lines.push(hhmm(s.startedAt) + ' Resonanz-Finder: ' + (s.finder.best ? 'bestes Tempo ' + fmt1(s.finder.best) + '/min' : 'kein brauchbares Signal') +
+          lines.push(hhmm(s.startedAt) + (s.finder.follow ? ' Resonanz-Nachmessung: ' : ' Resonanz-Finder: ') + (s.finder.best ? 'bestes Tempo ' + fmt1(s.finder.best) + '/min' : 'kein brauchbares Signal') +
             ' (' + s.finder.stages.map(function (x) { return fmt1(x.rate) + ': ' + (x.amp != null && x.q >= MIN_Q ? fmt1(x.amp) : '–'); }).join(' · ') + ' Schwankung) | ' + m + ' min');
-          parts.push('Resonanz-Finder ' + m + ' min');
+          parts.push((s.finder.follow ? 'Resonanz-Nachmessung ' : 'Resonanz-Finder ') + m + ' min');
           if (s.finder.best) resBest = s.finder.best;
         } else {
           var pu = s.pulse && s.pulse.amp != null && s.pulse.q >= MIN_Q ? s.pulse : null;
@@ -2429,7 +2441,8 @@
     var lastP = null;
     for (var li = sessions.length - 1; li >= 0; li--) if (sessions[li].techniqueId === 'resonance' && sessions[li].pulse && sessions[li].pulse.amp != null) { lastP = sessions[li].pulse; break; }
     document.getElementById('tc-desc-resonance').innerHTML = (rs.rate
-      ? 'Dein Tempo: <strong>' + fmt1(rs.rate) + ' Atemzüge pro Minute</strong> (' + fmt1(rt.phases[0].seconds) + ' s ein, ' + fmt1(rt.phases[1].seconds) + ' s aus), gefunden am ' + new Date(rs.at).toLocaleDateString('de-DE') + '.'
+      ? 'Dein Tempo: <strong>' + fmt1(rs.rate) + ' Atemzüge pro Minute</strong> (' + fmt1(rt.phases[0].seconds) + ' s ein, ' + fmt1(rt.phases[1].seconds) + ' s aus), gefunden am ' + new Date(rs.at).toLocaleDateString('de-DE') + '.' +
+        (rs.edge ? ' Liegt am Rand: Nachmessung über „Resonanz-Finder“.' : '')
       : 'Noch nicht gemessen: Der <strong>Resonanz-Finder</strong> probiert fünf Tempos und misst per Kamera, bei welchem dein Puls am stärksten mitschwingt. Bis dahin 6 pro Minute.') +
       (lastP ? ' Zuletzt: Puls-Schwankung ' + fmt1(lastP.amp) + '/min' + (lastP.coh != null ? ', Kohärenz ' + lastP.coh + ' %' : '') + '.' : '');
 
@@ -2483,21 +2496,37 @@
   document.getElementById('toggle-res-pulse').addEventListener('change', function (e) {
     settings.resonancePulse = e.target.checked; persistSettings();
   });
+  function followLabel(edge) { var r = RES_FOLLOW[edge]; return fmt1(r[0]) + ' bis ' + fmt1(r[r.length - 1]) + '/min, ca. ' + Math.ceil(r.length * RES_STAGE_SEC / 60) + ' min'; }
+  var finderRates = RES_RATES, finderFollow = false;
+  function openFinderIntro(edge) {
+    finderFollow = !!edge;
+    finderRates = edge ? RES_FOLLOW[edge] : RES_RATES;
+    document.getElementById('res-intro-title').textContent = edge ? 'Resonanz-Nachmessung' : 'Resonanz-Finder';
+    document.getElementById('res-intro-n').textContent = edge ? 'vier Tempos (' + followLabel(edge) + ')' : 'fünf Tempos';
+    document.getElementById('res-intro-min').textContent = RES_STAGE_SEC % 60 ? RES_STAGE_SEC + ' Sekunden' : (RES_STAGE_SEC / 60) + ' Minuten';
+    var fb = document.getElementById('btn-res-follow'), e = settings.resonance.edge;
+    fb.style.display = !edge && e ? '' : 'none';
+    if (e) fb.textContent = 'Stattdessen Nachmessung (' + followLabel(e) + ')';
+    showScreen('res-intro');
+  }
   function startFinder() {
-    var stages = RES_RATES.map(function (rate) {
+    var stages = finderRates.map(function (rate) {
       var sec = resonanceSeconds(rate);
       var phases = ['inhale', 'exhale'].map(function (k) {
         return { key: k, label: PHASE_META[k].label, visual: PHASE_META[k].visual, hint: breathHint(k, 'nose'), seconds: sec[k], fromScale: 0.55, toScale: 1.0 };
       });
       return { rate: rate, phases: phases, rounds: Math.max(3, Math.round(RES_STAGE_SEC * rate / 60)) };
     });
-    startSession({ id: 'resonanceFinder', label: 'Resonanz-Finder', phases: stages[0].phases, rounds: stages[0].rounds, rate: stages[0].rate, alternates: false },
+    startSession({ id: 'resonanceFinder', label: finderFollow ? 'Resonanz-Nachmessung' : 'Resonanz-Finder', phases: stages[0].phases, rounds: stages[0].rounds, rate: stages[0].rate, alternates: false },
       { pulse: true, stages: stages });
+    session.follow = finderFollow;
   }
-  document.getElementById('btn-res-finder').addEventListener('click', function () {
-    document.getElementById('res-intro-min').textContent = RES_STAGE_SEC % 60 ? RES_STAGE_SEC + ' Sekunden' : (RES_STAGE_SEC / 60) + ' Minuten';
-    showScreen('res-intro');
+  document.getElementById('screen-summary').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-res-follow]');
+    if (b) openFinderIntro(b.getAttribute('data-res-follow'));
   });
+  document.getElementById('btn-res-follow').addEventListener('click', function () { openFinderIntro(settings.resonance.edge); });
+  document.getElementById('btn-res-finder').addEventListener('click', function () { openFinderIntro(null); });
   document.getElementById('btn-res-go').addEventListener('click', startFinder);
   document.getElementById('btn-res-back').addEventListener('click', goHome);
 
@@ -2661,7 +2690,7 @@
     };
     document.getElementById('summary-feedback-card').style.display = finder ? 'none' : '';
     document.getElementById('summary-extra').innerHTML = resonanceSummaryHtml(record);
-    document.getElementById('summary-technique').textContent = techniqueLabel(record.techniqueId);
+    document.getElementById('summary-technique').textContent = finder && record.finder && record.finder.follow ? 'Resonanz-Nachmessung' : techniqueLabel(record.techniqueId);
     document.getElementById('summary-rounds').textContent = record.completedRounds + ' / ' + record.plannedRounds;
     document.getElementById('summary-duration').textContent = formatDurationLong((record.endedAt - record.startedAt) / 1000);
     document.getElementById('feedback-result').textContent = '';
@@ -2681,7 +2710,7 @@
       var head = best
         ? '<div class="setting-label">Dein Resonanz-Tempo</div><div style="font-size:1.6em;font-weight:800;color:var(--accent2)">' + fmt1(best) + ' Atemzüge pro Minute</div>' +
           '<p class="subtitle" style="margin:6px 0 10px">Gespeichert für „Mein Resonanz-Tempo“.' +
-          (best === RES_RATES[0] || best === RES_RATES[RES_RATES.length - 1] ? ' Es liegt am Rand der Skala; in ein paar Tagen wiederholen.' : '') + '</p>'
+          (r.finder.edge ? ' Es liegt am Rand der gemessenen Tempos. Eine kurze Nachmessung (' + followLabel(r.finder.edge) + ') klärt, ob dein Tempo noch ' + (r.finder.edge === 'low' ? 'langsamer' : 'schneller') + ' liegt.</p><button class="primary" data-res-follow="' + r.finder.edge + '" style="margin-bottom:12px">Nachmessung starten</button>' : '</p>')
         : '<div class="setting-label">Kein Ergebnis</div><p class="subtitle" style="margin:6px 0 10px">In keiner Stufe war das Pulssignal brauchbar. Finger locker auflegen, nicht drücken, Hand ruhig halten, und noch einmal versuchen.</p>';
       return '<div class="card">' + head + '<table class="res-table"><tr><th>Tempo</th><th>Schwankung</th><th>Kohärenz</th><th>Signal</th></tr>' + rows + '</table>' +
         '<p class="subtitle" style="margin:10px 0 0">Schwankung = wie stark der Puls im Atemtakt steigt und fällt (Schläge/min). Höher ist besser. Keine Diagnose.</p></div>';
@@ -2774,6 +2803,9 @@
     T('Finder waehlt 5,5', (resonanceBest(st) || {}).rate === 5.5, st);
     var bad = RES_RATES.map(function (r) { return { rate: r, amp: null, coh: null, q: 0.2 }; });
     T('ohne Signal kein Ergebnis', resonanceBest(bad) === null);
+    var low = [3.5, 4, 4.5, 5].map(function (r) { var x = pulseStats(synthPPG(r, Math.max(1, 7 - 5 * Math.abs(r - 4)), 100), 0, 100, r); x.rate = r; return x; });
+    T('Nachmessung findet 4,0', (resonanceBest(low) || {}).rate === 4, low);
+    T('3,5/min: Sekunden plausibel', Math.abs(resonanceSeconds(3.5).inhale + resonanceSeconds(3.5).exhale - 60 / 3.5) < 0.06);
     var sec = resonanceSeconds(5.5);
     T('40:60 bei 5,5/min', sec.inhale === 4.4 && Math.abs(sec.inhale + sec.exhale - 60 / 5.5) < 0.06, sec);
     console.log('Resonanz-Selbsttest: ' + ok + ' OK, ' + fail + ' Fehler');
