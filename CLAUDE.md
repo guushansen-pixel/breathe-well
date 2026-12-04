@@ -106,3 +106,11 @@ des Exports nicht aendern, ohne den Debrief-Skill mitzuziehen. Am Geraet
 ungetestet.
 
 v2.2 (code 15, 2026-12-03): Neu gebaut mit dem apk-builder-Template vom 2026-12-03: gemeinsame Sicherung über HealthLog (ab HealthLog 1.5). Die App schickt einmal am Tag beim Öffnen still ihren Datenstand an HealthLog und kann von dort wiederhergestellt werden (`AppBackup.java`). Am App-Code nichts geändert.
+
+v2.3 (code 16, 2026-12-04): **Resonanz** (Roadmap-Punkt 2). Kamera-Puls (Verfahren aus `../koerper-labor`: `analyzePPG`, `rsaSwing`; neu `coherence`, `pulseStats`, `resonanceBest`) plus
+- Resonanz-Finder (`startFinder`, Screen `res-intro`): 5 Stufen 6,5→4,5/min je `RES_STAGE_SEC` (120 s, im Browser `?resSec=36`), Auswertung ab `RES_SKIP` nach dem Tempowechsel, Wahl 60 % Schwankung + 40 % Kohärenz, nur Stufen mit Signal ≥ 60 %. Ergebnis in `settings.resonance`, Record `techniqueId: 'resonanceFinder'` mit `finder`.
+- Technik „Mein Resonanz-Tempo“ (`TECHNIQUES.resonance`, Sekunden aus `resonanceSeconds(rate)`, 40:60; Runden = Atemzüge) mit optionalem Puls-Biofeedback (Live-Kurve über den Einatem-Phasen, `record.pulse`).
+- Engine: `startSession(tech, {pulse, stages})`, Stufenwechsel in `advancePhase`, `session.marks` = Zeitfenster je Stufe (performance.now-Sekunden, Kamera-Zeit ebenso).
+- Export: Zeilen für Finder und Puls, JSON `resonanz_bpm`, `atem_kohaerenz` (Debrief-Skill angepasst).
+- Wrapper: CAMERA-Berechtigung + `CamChromeClient` (Patch 8). Damit ist der Anspruch „keine Gerätedaten“ bewusst um die Kamera erweitert (nur lokal, nur Helligkeitswerte, kein Bild wird gespeichert).
+Test: `bwResTests()` (9/9) mit synthetischem Kamera-Signal; Finder und Puls-Session im Browser mit `window.BW_FAKE_CAM = true` durchgespielt. Gefundener Fehler, auch in koerper-labor: `rsaSwing` verwarf knappe Fenster bei krummer Atemperiode (Prüfung auf ganze Atemzüge korrigiert). **Am Gerät offen:** Kamera/Blitz in Breathe Well, Wärme bei 11 min Blitz, Signal bei echtem Finger, ob das Ergebnis über Tage stabil ist.

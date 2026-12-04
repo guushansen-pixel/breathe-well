@@ -173,6 +173,21 @@
   .pacer-label { font-size: 1.15em; font-weight: 700; color: #10122A; }
   .pacer-count { font-size: 1.5em; font-weight: 800; color: #10122A; margin-top: 2px; font-variant-numeric: tabular-nums; }
 
+  /* --- Puls (Resonanz, seit v2.3) --- */
+  .pulse-panel { display: none; padding: 0 18px 18px; text-align: center; }
+  #screen-session.with-pulse .pulse-panel { display: block; }
+  .pulse-panel canvas { width: 100%; height: 80px; background: rgba(0,0,0,0.18); border-radius: 10px; }
+  .pulse-info { color: rgba(255,255,255,0.85); font-size: 0.95em; margin-top: 6px; }
+  .qdot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: middle; background: #888; }
+  .qdot.good { background: #4FD18B; } .qdot.warn { background: #F2C14E; } .qdot.bad { background: #F26D6D; }
+  .res-table { width: 100%; border-collapse: collapse; font-size: 0.92em; }
+  .res-table td, .res-table th { padding: 6px 4px; text-align: right; border-bottom: 1px solid var(--border); }
+  .res-table td:first-child, .res-table th:first-child { text-align: left; }
+  .res-table tr.best td { color: var(--accent2); font-weight: 700; }
+  .res-bar { display: inline-block; height: 8px; background: var(--accent); border-radius: 4px; vertical-align: middle; }
+  .res-row { display: flex; gap: 8px; margin-top: 10px; }
+  .res-row button { flex: 1; }
+
   /* --- Summary --- */
   #screen-summary { align-items: stretch; }
   .summary-hero { text-align: center; margin-bottom: 18px; }
@@ -311,6 +326,31 @@
         <button class="icon-btn" id="btn-wh-settings">Anpassen</button>
         <button class="icon-btn" id="btn-wh-history">Bestenliste</button>
         <button class="icon-btn" id="btn-wh-cold">❄️ Kälte</button>
+      </div>
+    </div>
+
+    <div class="card technique-card" data-technique="resonance">
+      <span class="last-used-tag" style="display:none">Zuletzt</span>
+      <div class="tc-head">
+        <div class="tc-title">Mein Resonanz-Tempo</div>
+        <div class="tc-duration" id="tc-duration-resonance"></div>
+      </div>
+      <div class="tc-desc" id="tc-desc-resonance"></div>
+      <div class="tc-rounds-row">
+        <span class="tc-rounds-label">Atemzüge</span>
+        <div class="stepper compact">
+          <button data-round-step="resonance" data-dir="-5">&minus;</button>
+          <span class="value" id="tc-rounds-resonance">55</span>
+          <button data-round-step="resonance" data-dir="5">+</button>
+        </div>
+      </div>
+      <div class="toggle-row" style="margin:4px 0 8px">
+        <span>Puls mitmessen (Kamera)</span>
+        <label class="switch"><input type="checkbox" id="toggle-res-pulse"><span class="slider"></span></label>
+      </div>
+      <button class="primary" data-start="resonance">Starten</button>
+      <div class="tc-links">
+        <button class="icon-btn" id="btn-res-finder">Resonanz-Finder</button>
       </div>
     </div>
 
@@ -568,6 +608,25 @@
     <button class="secondary" id="btn-custom-back">Zurück</button>
   </div>
 
+  <!-- Resonanz-Finder: Erklaerung vor dem Start -->
+  <div id="screen-res-intro" class="screen">
+    <h2>Resonanz-Finder</h2>
+    <div class="card">
+      <p style="margin-top:0">Bei einem bestimmten Atemtempo schwingt dein Puls am stärksten mit: dein <strong>Resonanz-Tempo</strong> (meist zwischen 4,5 und 6,5 Atemzügen pro Minute). Der Finder führt dich durch fünf Tempos, je <span id="res-intro-min">2 Minuten</span>, und misst dabei deinen Puls mit der Kamera.</p>
+      <ul class="disclaimer-list">
+        <li>Bequem sitzen, Handy in beiden Händen oder auf dem Oberschenkel.</li>
+        <li>Zeigefinger <strong>locker</strong> auf Kamera und Blitz legen (nicht drücken) und ruhig halten.</li>
+        <li>Durch die Nase, ruhig und nicht zu tief atmen; dem Kreis folgen.</li>
+        <li>Der Blitz bleibt etwa 11 Minuten an; wird es am Finger zu warm, kurz anheben.</li>
+      </ul>
+      <p class="subtitle" style="margin-bottom:0">Die Messung bleibt auf dem Gerät. Keine Diagnose.</p>
+    </div>
+    <div style="flex:1"></div>
+    <button class="primary" id="btn-res-go">Finder starten</button>
+    <div style="height:10px"></div>
+    <button class="secondary" id="btn-res-back">Zurück</button>
+  </div>
+
   <!-- Settings -->
   <div id="screen-settings" class="screen">
     <h2>Einstellungen</h2>
@@ -637,7 +696,7 @@
     <div id="view-ready" class="session-view">
       <div class="phase-title" id="ready-technique-label">Box Breathing</div>
       <div class="ready-count" id="ready-count">3</div>
-      <div class="phase-hint">Setz dich bequem hin und mach es dir gemütlich.</div>
+      <div class="phase-hint" id="ready-hint">Setz dich bequem hin und mach es dir gemütlich.</div>
     </div>
 
     <div id="view-active" class="session-view">
@@ -648,6 +707,11 @@
         </div>
       </div>
       <div class="phase-hint" id="phase-hint">Ruhig einatmen</div>
+    </div>
+
+    <div class="pulse-panel" id="pulse-panel">
+      <canvas id="pulse-canvas" width="600" height="160"></canvas>
+      <div class="pulse-info" id="pulse-info">Kamera startet …</div>
     </div>
   </div>
 
@@ -666,7 +730,8 @@
       <div class="setting-label" style="margin-bottom:2px">Gesamtdauer</div>
       <div style="font-size:1.3em; font-weight:700" id="summary-duration"></div>
     </div>
-    <div class="card" style="text-align:center">
+    <div id="summary-extra"></div>
+    <div class="card" style="text-align:center" id="summary-feedback-card">
       <div class="setting-label" style="margin-bottom:10px">Wie war die Session?</div>
       <div class="feedback-row">
         <button class="secondary" data-feedback="easy">Zu leicht</button>
@@ -954,7 +1019,9 @@
     soundOn: true,
     reminderOn: false,
     reminderTime: '08:00',
-    techniqueRounds: { box: 6, fourSevenEight: 4, coherent: 10, physiologicalSigh: 5, extendedExhale: 8, alternateNostril: 8, bhramari: 6, bellows: 20, sitali: 10, lionsBreath: 7 },
+    resonance: { rate: null, at: null },
+    resonancePulse: true,
+    techniqueRounds: { resonance: 55, box: 6, fourSevenEight: 4, coherent: 10, physiologicalSigh: 5, extendedExhale: 8, alternateNostril: 8, bhramari: 6, bellows: 20, sitali: 10, lionsBreath: 7 },
     // Nur fuer TECHNIQUES-Eintraege mit scaleSeconds:true (Box, Verlaengertes
     // Ausatmen) - deren Sekunden sind reine Verhaeltnis-Techniken ohne
     // vorgeschriebene Zahl, im Gegensatz zu z.B. 4-7-8 oder Physiological
@@ -969,6 +1036,7 @@
   var storedSettings = loadJSON('breathewell.settings.v1', {});
   var settings = Object.assign({}, DEFAULT_SETTINGS, storedSettings);
   settings.techniqueRounds = Object.assign({}, DEFAULT_SETTINGS.techniqueRounds, storedSettings.techniqueRounds || {});
+  settings.resonance = Object.assign({}, DEFAULT_SETTINGS.resonance, storedSettings.resonance || {});
   settings.customPattern = Object.assign({}, DEFAULT_SETTINGS.customPattern, storedSettings.customPattern || {});
   settings.techniqueSeconds = {};
   Object.keys(DEFAULT_SETTINGS.techniqueSeconds).forEach(function (id) {
@@ -1199,6 +1267,7 @@
     box: { inhale: 'nose', exhale: 'nose' },
     fourSevenEight: { inhale: 'nose', exhale: 'mouth' },
     coherent: { inhale: 'nose', exhale: 'nose' },
+    resonance: { inhale: 'nose', exhale: 'nose' },
     physiologicalSigh: { inhale: 'nose', exhale: 'mouth' },
     extendedExhale: { inhale: 'nose', exhale: 'nose' },
     alternateNostril: { inhale: 'nose', exhale: 'nose' },
@@ -1237,12 +1306,17 @@
     bellows: { id: 'bellows', label: 'Bellows Breath', seconds: { inhale: 1, hold1: 0, exhale: 1, hold2: 0 }, editable: false },
     sitali: { id: 'sitali', label: 'Sitali (Kühlatmung)', seconds: { inhale: 5, hold1: 0, exhale: 5, hold2: 0 }, editable: false },
     lionsBreath: { id: 'lionsBreath', label: 'Löwenatem', seconds: { inhale: 4, hold1: 0, exhale: 2, hold2: 0 }, editable: false },
-    custom: { id: 'custom', label: 'Eigenes Muster', seconds: null, editable: true }
+    custom: { id: 'custom', label: 'Eigenes Muster', seconds: null, editable: true },
+    // Seit v2.3: Tempo aus dem Resonanz-Finder (settings.resonance.rate, sonst 6/min), 40:60.
+    resonance: { id: 'resonance', label: 'Mein Resonanz-Tempo', seconds: null, editable: false, resonance: true },
+    // Nur fuer Verlauf/Export: der Finder selbst (fuenf Stufen, siehe startFinder).
+    resonanceFinder: { id: 'resonanceFinder', label: 'Resonanz-Finder', seconds: null, editable: false, hidden: true }
   };
+  function resRate() { return settings.resonance.rate || 6; }
 
   function resolveTechnique(id) {
     var t = TECHNIQUES[id];
-    var secondsSrc = t.editable ? settings.customPattern : (t.scaleSeconds ? settings.techniqueSeconds[id] : t.seconds);
+    var secondsSrc = t.resonance ? resonanceSeconds(resRate()) : t.editable ? settings.customPattern : (t.scaleSeconds ? settings.techniqueSeconds[id] : t.seconds);
     var rounds = t.editable ? settings.customPattern.rounds : settings.techniqueRounds[id];
     var method = BREATH_METHOD[id];
     var keys = PHASE_ORDER.filter(function (k) { return secondsSrc[k] > 0; });
@@ -1260,7 +1334,7 @@
                fromScale: k === 'inhale2' ? SPLIT_SCALE : 0.55,
                toScale: (k === 'inhale' && hasInhale2) ? SPLIT_SCALE : 1.0 };
     });
-    return { id: t.id, label: t.label, phases: phases, rounds: rounds, editable: t.editable, alternates: !!t.alternates, scaleSeconds: !!t.scaleSeconds };
+    return { id: t.id, label: t.label, phases: phases, rounds: rounds, editable: t.editable, alternates: !!t.alternates, scaleSeconds: !!t.scaleSeconds, rate: t.resonance ? resRate() : null };
   }
   function techniqueLabel(id) { return TECHNIQUES[id] ? TECHNIQUES[id].label : 'Unbekannt'; }
   function techniqueTotalSeconds(tech) {
@@ -1305,35 +1379,49 @@
   var session = null;
   var READY_MS = 3000;
 
-  function startSession(tech) {
+  // opts.pulse: Kamera-Puls mitmessen; opts.stages: [{rate, phases, rounds}] (Resonanz-Finder).
+  function startSession(tech, opts) {
+    opts = opts || {};
     session = {
       techniqueId: tech.id, phases: tech.phases, roundCount: tech.rounds,
-      alternates: tech.alternates,
+      alternates: tech.alternates, rate: tech.rate || null,
+      stages: opts.stages || null, stageIndex: 0, marks: [], breathLog: [], pulse: null,
+      readyMs: opts.pulse ? PULSE_READY_MS : READY_MS,
       roundIndex: 0, phaseIndex: 0, stage: 'ready',
       startedAt: Date.now(), phaseStartEpoch: Date.now(),
       _lastReadyShown: null, _lastCountShown: null
     };
     audioInit();
     requestWakeLock();
+    if (opts.pulse) pulseStart();
     document.getElementById('ready-technique-label').textContent = tech.label;
-    document.getElementById('screen-session').className = 'screen active stage-ready';
+    document.getElementById('ready-hint').textContent = opts.pulse
+      ? 'Finger locker auf Kamera und Blitz legen und ruhig halten.'
+      : 'Setz dich bequem hin und mach es dir gemütlich.';
+    document.getElementById('pulse-info').textContent = 'Kamera startet …';
+    sessionClass('stage-ready');
     renderRoundIndicator();
     showScreen('session');
   }
 
+  function sessionClass(cls) {
+    document.getElementById('screen-session').className = 'screen active ' + cls + (session && session.pulse ? ' with-pulse' : '');
+  }
   function renderRoundIndicator() {
-    document.getElementById('round-indicator').textContent =
-      'Runde ' + (session.roundIndex + 1) + '/' + session.roundCount;
+    document.getElementById('round-indicator').textContent = session.stages
+      ? 'Stufe ' + (session.stageIndex + 1) + '/' + session.stages.length + ' · ' + fmt1(session.rate) + '/min'
+      : (session.rate ? 'Atemzug ' : 'Runde ') + (session.roundIndex + 1) + '/' + session.roundCount;
   }
 
   function tickReady() {
     var elapsed = (Date.now() - session.phaseStartEpoch) * FAST;
-    var remaining = Math.max(1, Math.ceil((READY_MS - elapsed) / 1000));
+    var remaining = Math.max(1, Math.ceil((session.readyMs - elapsed) / 1000));
     if (remaining !== session._lastReadyShown) {
       session._lastReadyShown = remaining;
       document.getElementById('ready-count').textContent = String(remaining);
     }
-    if (elapsed >= READY_MS) beginRound();
+    if (session.pulse) pulseLive();
+    if (elapsed >= session.readyMs) beginRound();
   }
 
   function beginRound() {
@@ -1341,17 +1429,24 @@
     session.phaseIndex = 0;
     session.phaseStartEpoch = Date.now();
     session._lastCountShown = null;
+    session.marks.push({ rate: session.rate, t0: nowS(), t1: null });
+    session.breathT0 = nowS();
     renderRoundIndicator();
     beginPhaseVisuals();
   }
 
   function beginPhaseVisuals() {
     var phase = session.phases[session.phaseIndex];
-    document.getElementById('screen-session').className = 'screen active stage-active visual-' + phase.visual;
+    session.breathLog.push({ t: nowS(), key: phase.key });
+    if (session.breathLog.length > 60) session.breathLog.shift();
+    sessionClass('stage-active visual-' + phase.visual);
     document.getElementById('pacer-label').textContent = phase.label;
     var hint = phase.hint;
     if (session.alternates && (phase.key === 'inhale' || phase.key === 'exhale')) {
       hint = nostrilHint(phase.key, session.roundIndex);
+    }
+    if (session.stages && session.roundIndex === 0 && session.phaseIndex === 0) {
+      hint = 'Stufe ' + (session.stageIndex + 1) + ': ' + fmt1(session.rate) + ' Atemzüge pro Minute';
     }
     document.getElementById('phase-hint').textContent = hint;
     document.getElementById('pacer-circle').classList.toggle('empty', phase.visual === 'shrink' || phase.visual === 'hold-contracted');
@@ -1377,13 +1472,22 @@
       session._lastCountShown = remaining;
       document.getElementById('pacer-count').textContent = String(remaining);
     }
+    if (session.pulse) pulseLive();
   }
 
   function advancePhase() {
     session.phaseIndex++;
     if (session.phaseIndex >= session.phases.length) {
       session.roundIndex++;
-      if (session.roundIndex >= session.roundCount) { finishSession(); return; }
+      if (session.roundIndex >= session.roundCount) {
+        session.marks[session.marks.length - 1].t1 = nowS();
+        if (!session.stages || session.stageIndex >= session.stages.length - 1) { finishSession(); return; }
+        // Resonanz-Finder: naechste Stufe, neues Tempo
+        var st = session.stages[++session.stageIndex];
+        session.phases = st.phases; session.roundCount = st.rounds; session.rate = st.rate; session.roundIndex = 0;
+        session.marks.push({ rate: st.rate, t0: nowS(), t1: null });
+        session.breathT0 = nowS();
+      }
       session.phaseIndex = 0;
       renderRoundIndicator();
     }
@@ -1405,6 +1509,9 @@
       plannedRounds: session.roundCount,
       completedRounds: session.roundCount
     };
+    if (session.rate) record.rate = session.rate;
+    if (session.stages) record.plannedRounds = record.completedRounds = session.stages.length;
+    if (session.pulse) pulseFinish(record);
     sessions.push(record);
     persistSessions();
     settings.lastTechniqueId = session.techniqueId;
@@ -1417,6 +1524,7 @@
   function cancelSession() {
     confirmDialog('Session wirklich abbrechen? Der Fortschritt wird nicht gespeichert.', function () {
       releaseWakeLock();
+      pulseStop();
       session = null;
       goHome();
     });
@@ -1431,6 +1539,252 @@
     else tickActive();
   }
   requestAnimationFrame(loop);
+
+  // ======================================================================
+  // ---------- Resonanz (seit v2.3): Kamera-Puls, Finder, Biofeedback ----------
+  // Puls per Kamera (Finger auf Linse und Blitz), Verfahren aus koerper-labor
+  // (analyzePPG, rsaSwing). Neu hier: Kohaerenz (Anteil der Pulsschwankung im
+  // Spektrum um ihren Gipfel) und der Finder: fuenf Stufen 6,5 bis 4,5
+  // Atemzuege pro Minute, je RES_STAGE_SEC, ausgewertet ab RES_SKIP Sekunden
+  // nach dem Tempowechsel. Bestes Tempo = groesste Schwankung plus Kohaerenz,
+  // nur Stufen mit brauchbarem Signal. Alles bleibt auf dem Geraet.
+  var QS = new URLSearchParams(location.search);
+  var RES_RATES = [6.5, 6, 5.5, 5, 4.5];
+  var RES_STAGE_SEC = +(QS.get('resSec') || 120), RES_SKIP = Math.min(20, RES_STAGE_SEC / 6);
+  var PPG_HZ = 30, MIN_Q = 0.6, GOOD_Q = 0.8, PULSE_READY_MS = 10000;
+
+  function pMean(a) { var s = 0; for (var i = 0; i < a.length; i++) s += a[i]; return a.length ? s / a.length : NaN; }
+  function pStd(a) { var m = pMean(a), s = 0; for (var i = 0; i < a.length; i++) s += (a[i] - m) * (a[i] - m); return a.length ? Math.sqrt(s / a.length) : NaN; }
+  function pMedian(a) { if (!a.length) return NaN; var s = Array.prototype.slice.call(a).sort(function (x, y) { return x - y; }), h = s.length >> 1; return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2; }
+  function movAvg(x, w) {
+    var n = x.length, out = new Float64Array(n), h = Math.floor(w / 2), pre = new Float64Array(n + 1);
+    for (var i = 0; i < n; i++) pre[i + 1] = pre[i] + x[i];
+    for (i = 0; i < n; i++) { var a = Math.max(0, i - h), b = Math.min(n - 1, i + h); out[i] = (pre[b + 1] - pre[a]) / (b - a + 1); }
+    return out;
+  }
+  function vsub(a, b) { var o = new Float64Array(a.length); for (var i = 0; i < a.length; i++) o[i] = a[i] - b[i]; return o; }
+  function resample(ts, xs, hz) {
+    if (ts.length < 2) return new Float64Array(0);
+    var n = Math.max(0, Math.floor((ts[ts.length - 1] - ts[0]) * hz)), out = new Float64Array(n), j = 0;
+    for (var i = 0; i < n; i++) {
+      var t = ts[0] + i / hz; while (j < ts.length - 2 && ts[j + 1] < t) j++;
+      var d = ts[j + 1] - ts[j]; out[i] = d > 0 ? xs[j] + (xs[j + 1] - xs[j]) * (t - ts[j]) / d : xs[j];
+    }
+    return out;
+  }
+  // Herzschlaege aus dem Helligkeitsverlauf (ts in s, ein Farbkanal). t = Schlagzeiten relativ
+  // zu ts[0], ibi = Abstaende, okIbi = plausibel. Wie koerper-labor, dort am Pixel bestaetigt (Puls).
+  function analyzePPG(ts, vs) {
+    if (ts.length < PPG_HZ * 8) return null;
+    var x = resample(ts, vs, PPG_HZ), hp = vsub(x, movAvg(x, PPG_HZ + 1)), sm = movAvg(hp, 5), n = sm.length;
+    var y = new Float64Array(n), i; for (i = 0; i < n; i++) y[i] = -sm[i];   // Herzschlag = Helligkeit faellt
+    var cand = []; for (i = 1; i < n - 1; i++) if (y[i] > 0 && y[i] >= y[i - 1] && y[i] > y[i + 1]) cand.push(i);
+    if (cand.length < 6) return null;
+    var amps = cand.map(function (k) { return y[k]; }).sort(function (a, b) { return a - b; }), ref = pMedian(amps.slice(amps.length >> 1));
+    var keep = [];
+    cand.filter(function (k) { return y[k] >= 0.4 * ref; }).forEach(function (k) {
+      var l = keep[keep.length - 1];
+      if (l !== undefined && k - l < PPG_HZ * 0.33) { if (y[k] > y[l]) keep[keep.length - 1] = k; } else keep.push(k);
+    });
+    var pt = keep.map(function (k) { if (k < 1 || k >= n - 1) return k / PPG_HZ; var d = y[k - 1] - 2 * y[k] + y[k + 1]; return (k + (d ? 0.5 * (y[k - 1] - y[k + 1]) / d : 0)) / PPG_HZ; });
+    var ibi = []; for (i = 1; i < pt.length; i++) ibi.push(pt[i] - pt[i - 1]);
+    var plaus = ibi.filter(function (d) { return d >= 0.33 && d <= 1.5; });
+    if (plaus.length < 5) return null;
+    var med = pMedian(plaus), ok = ibi.map(function (d) { return Math.abs(d - med) <= 0.25 * med; }), good = ibi.filter(function (d, k) { return ok[k]; });
+    return { hr: 60 / pMean(good), quality: good.length / ibi.length, beats: good.length, t: pt.slice(1), ibi: ibi, okIbi: ok };
+  }
+  // Besseren Farbkanal nehmen (Rot uebersteuert mit Blitz auf manchen Geraeten).
+  function bestPPG(S, from, to) {
+    var ts = [], r = [], g = [];
+    for (var i = 0; i < S.t.length; i++) if (S.t[i] >= from && S.t[i] <= to) { ts.push(S.t[i]); r.push(S.r[i]); g.push(S.g[i]); }
+    var a = analyzePPG(ts, r), b = analyzePPG(ts, g), sc = function (x) { return x ? x.quality * x.beats : -1; };
+    var best = sc(a) >= sc(b) ? a : b;
+    if (best) best.t0 = ts[0];
+    return best;
+  }
+  // Pulsverlauf (Schlaege pro Minute) auf 4 Hz, nur plausible Schlaege.
+  function hrSeries(p) {
+    var ts = [], hs = [];
+    for (var i = 0; i < p.ibi.length; i++) if (p.okIbi[i]) { ts.push(p.t[i] - p.ibi[i] / 2); hs.push(60 / p.ibi[i]); }
+    return ts.length < 20 ? null : resample(ts, hs, 4);
+  }
+  // Schwankung von Tal zu Gipfel (Schlaege/min) genau im Atemtakt, ueber ganze Atemzuege.
+  function rsaSwing(p, perMin) {
+    var x = hrSeries(p); if (!x) return null;
+    var per = 4 * 60 / perMin, cyc = Math.floor(x.length / per);
+    if (cyc < 3) return null;   // ganze Atemzuege zaehlen (nicht n < 3*per: rundet bei krummer Periode falsch)
+    var n = Math.floor(cyc * per);
+    var m = 0, i; for (i = 0; i < n; i++) m += x[i]; m /= n;
+    var c = 0, q = 0, w = 2 * Math.PI / per;
+    for (i = 0; i < n; i++) { c += (x[i] - m) * Math.cos(w * i); q += (x[i] - m) * Math.sin(w * i); }
+    return Math.round(4 * Math.sqrt(c * c + q * q) / n * 10) / 10;
+  }
+  // Kohaerenz: Anteil der Pulsschwankung (0,0033-0,4 Hz) im Band +-0,015 Hz um den hoechsten
+  // Gipfel zwischen 0,04 und 0,26 Hz. 0-100 %; je hoeher, desto gleichmaessiger schwingt der Puls.
+  function coherence(p) {
+    var x = hrSeries(p); if (!x || x.length < 4 * 50) return null;
+    var n = x.length, i, sx = 0, sxx = 0, sy = 0, sxy = 0;
+    for (i = 0; i < n; i++) { sx += i; sxx += i * i; sy += x[i]; sxy += i * x[i]; }
+    var k = (n * sxy - sx * sy) / (n * sxx - sx * sx), d = (sy - k * sx) / n, y = new Float64Array(n);
+    for (i = 0; i < n; i++) y[i] = (x[i] - (k * i + d)) * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / (n - 1)));
+    var F = [], P = [];
+    for (var f = 0.0033; f <= 0.4; f += 0.0025) {
+      var c = 0, s = 0, w = 2 * Math.PI * f / 4;
+      for (i = 0; i < n; i++) { c += y[i] * Math.cos(w * i); s += y[i] * Math.sin(w * i); }
+      F.push(f); P.push(c * c + s * s);
+    }
+    var tot = 0, pk = -1;
+    for (i = 0; i < F.length; i++) { tot += P[i]; if (F[i] >= 0.04 && F[i] <= 0.26 && (pk < 0 || P[i] > P[pk])) pk = i; }
+    if (!(tot > 0) || pk < 0) return null;
+    var band = 0; for (i = 0; i < F.length; i++) if (Math.abs(F[i] - F[pk]) <= 0.015) band += P[i];
+    return { pct: Math.round(band / tot * 100), fPeak: F[pk] };
+  }
+  // Auswertung eines Abschnitts: Puls, Schwankung, Kohaerenz, Signalguete.
+  function pulseStats(S, from, to, perMin) {
+    var p = bestPPG(S, from, to);
+    if (!p) return { q: 0, amp: null, coh: null, hr: null };
+    var c = coherence(p);
+    return { q: Math.round(p.quality * 100) / 100, hr: Math.round(p.hr), amp: rsaSwing(p, perMin), coh: c ? c.pct : null, fPeak: c ? Math.round(c.fPeak * 600) / 10 : null };
+  }
+  // Bestes Tempo: Schwankung und Kohaerenz je auf das Maximum bezogen, zu 60:40 gewichtet.
+  function resonanceBest(stages) {
+    var g = stages.filter(function (s) { return s.amp != null && s.q >= MIN_Q; });
+    if (!g.length) return null;
+    var ma = Math.max.apply(null, g.map(function (s) { return s.amp; })) || 1;
+    var mc = Math.max.apply(null, g.map(function (s) { return s.coh || 0; })) || 1;
+    g.forEach(function (s) { s.score = Math.round((0.6 * s.amp / ma + 0.4 * (s.coh || 0) / mc) * 100) / 100; });
+    return g.reduce(function (a, b) { return b.score > a.score ? b : a; });
+  }
+  // Ein- und Ausatmen 40:60 (laengeres Ausatmen, wie in Lehrers Resonanz-Protokoll).
+  function resonanceSeconds(rate) {
+    var per = 60 / rate, inh = Math.round(per * 0.4 * 10) / 10;
+    return { inhale: inh, hold1: 0, exhale: Math.round((per - inh) * 10) / 10, hold2: 0 };
+  }
+  function fmt1(v) { return String(Math.round(v * 10) / 10).replace('.', ','); }
+
+  // Kamera: mittlere Helligkeit je Farbkanal pro Bild, Zeit im performance.now-Takt (s).
+  var Cam = {
+    open: function () {
+      if (window.BW_FAKE_CAM) return Promise.resolve(fakeCam());
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return Promise.reject(new Error('Kein Kamerazugriff'));
+      var base = { width: { ideal: 320 }, height: { ideal: 240 }, frameRate: { ideal: 30 } };
+      return navigator.mediaDevices.getUserMedia({ audio: false, video: Object.assign({ facingMode: { exact: 'environment' } }, base) })
+        .catch(function () { return navigator.mediaDevices.getUserMedia({ audio: false, video: true }); })
+        .then(function (stream) {
+          var video = document.createElement('video');
+          video.playsInline = true; video.muted = true; video.srcObject = stream;
+          video.style.cssText = 'position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:.01;pointer-events:none';
+          document.body.appendChild(video);
+          var track = stream.getVideoTracks()[0];
+          var cv = document.createElement('canvas'); cv.width = cv.height = 24;
+          var ctx = cv.getContext('2d', { willReadFrequently: true });
+          var o = { torch: false, closed: false, onFrame: null,
+            close: function () { if (o.closed) return; o.closed = true; clearTimeout(o.timer); try { track.applyConstraints({ advanced: [{ torch: false }] }); } catch (e) {} try { track.stop(); } catch (e) {} video.remove(); } };
+          var last = 0;
+          var grab = function (t) {
+            if (o.closed) return;
+            try {
+              ctx.drawImage(video, 0, 0, 24, 24); var d = ctx.getImageData(0, 0, 24, 24).data, r = 0, g = 0, b = 0;
+              for (var i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; }
+              last = performance.now(); o.onFrame && o.onFrame(t / 1000, r / 576, g / 576, b / 576);
+            } catch (e) {}
+          };
+          var viaFrame = function (now, meta) { if (o.closed) return; grab(meta && meta.captureTime > 0 ? meta.captureTime : now); video.requestVideoFrameCallback(viaFrame); };
+          var viaTimer = function () { if (o.closed) return; if (performance.now() - last > 150) grab(performance.now()); o.timer = setTimeout(viaTimer, 33); };
+          return video.play().catch(function () {}).then(function () {
+            return track.applyConstraints({ advanced: [{ torch: true }] }).then(function () { o.torch = !!(track.getSettings && track.getSettings().torch); }, function () {});
+          }).then(function () {
+            if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(viaFrame);
+            last = performance.now(); viaTimer();
+            return o;
+          });
+        });
+    }
+  };
+  // Browser-Attrappe (window.BW_FAKE_CAM = true): Puls 62/min, schwingt im aktuellen Atemtakt,
+  // am staerksten bei 5,5/min. Nur zum Testen im Desktop-Browser.
+  function fakeCam() {
+    var o = { torch: true, closed: false, onFrame: null, close: function () { o.closed = true; clearInterval(o.iv); } };
+    var ph = 0, last = performance.now() / 1000;
+    o.iv = setInterval(function () {
+      if (o.closed) return;
+      var t = performance.now() / 1000, dt = t - last; last = t;
+      var rate = (session && session.rate) || 6, A = Math.max(1, 7 - 5 * Math.abs(rate - 5.5));
+      var br = session && session.breathT0 ? Math.sin(2 * Math.PI * (t - session.breathT0) * rate / 60) : 0;
+      ph += dt * (62 + A * br) / 60;
+      var f = ph % 1, pulse = f < 0.15 ? f / 0.15 : Math.max(0, 1 - (f - 0.15) / 0.5);
+      var v = 150 - 6 * pulse + (Math.random() - 0.5) * 0.6;
+      o.onFrame && o.onFrame(t, v, v * 0.4, 20);
+    }, 33);
+    return o;
+  }
+
+  // Aufnahme fuer eine Session: Samples sammeln, Live-Anzeige, Abschnitte (Stufen).
+  function pulseStart() {
+    var S = { t: [], r: [], g: [], cam: null, err: null, lastLive: 0, live: null };
+    session.pulse = S;
+    var mine = session;
+    Cam.open().then(function (cam) {
+      if (session !== mine) { cam.close(); return; }
+      S.cam = cam;
+      cam.onFrame = function (t, r, g) { S.t.push(t); S.r.push(r); S.g.push(g); };
+    }, function (e) { S.err = (e && e.name === 'NotAllowedError') ? 'Kamera nicht erlaubt' : 'Kamera nicht verfügbar'; });
+  }
+  function pulseStop() { if (session && session.pulse && session.pulse.cam) { session.pulse.cam.close(); session.pulse.cam = null; } }
+  function nowS() { return performance.now() / 1000; }
+
+  // Live: jede Sekunde die letzten 30 s auswerten, Pulskurve ueber den Atem-Phasen zeichnen.
+  function pulseLive() {
+    var S = session.pulse, info = document.getElementById('pulse-info');
+    if (S.err) { info.textContent = S.err + ' – die Session läuft ohne Puls weiter.'; return; }
+    var t = nowS();
+    if (t - S.lastLive < 1) return;
+    S.lastLive = t;
+    var p = S.t.length ? bestPPG(S, t - 30, t) : null;
+    S.live = p;
+    var light = !p ? 'bad' : p.quality >= GOOD_Q ? 'good' : p.quality >= MIN_Q ? 'warn' : 'bad';
+    var txt = !S.t.length ? 'Kamera startet …' : !p ? 'Finger ruhig auf Kamera und Blitz legen' :
+      'Puls ' + Math.round(p.hr) + ' · Signal ' + (light === 'good' ? 'gut' : light === 'warn' ? 'brauchbar' : 'unruhig');
+    info.innerHTML = '<span class="qdot ' + light + '"></span>' + txt;
+    drawPulse(p, t);
+  }
+  function drawPulse(p, t) {
+    var cv = document.getElementById('pulse-canvas'), ctx = cv.getContext('2d'), W = cv.width, H = cv.height, span = 30;
+    ctx.clearRect(0, 0, W, H);
+    var x = function (tt) { return (tt - (t - span)) / span * W; };
+    ctx.fillStyle = 'rgba(255,255,255,0.08)';
+    (session.breathLog || []).forEach(function (b, i, arr) {
+      if (b.key !== 'inhale') return;
+      var end = i + 1 < arr.length ? arr[i + 1].t : t;
+      if (end < t - span) return;
+      ctx.fillRect(Math.max(0, x(b.t)), 0, Math.max(0, x(end) - Math.max(0, x(b.t))), H);
+    });
+    if (!p) return;
+    var pts = [];
+    for (var i = 0; i < p.ibi.length; i++) if (p.okIbi[i]) pts.push([p.t0 + p.t[i], 60 / p.ibi[i]]);
+    if (pts.length < 2) return;
+    var hs = pts.map(function (q) { return q[1]; }), lo = Math.min.apply(null, hs) - 2, hi = Math.max.apply(null, hs) + 2;
+    if (hi - lo < 12) { var m = (hi + lo) / 2; lo = m - 6; hi = m + 6; }
+    ctx.strokeStyle = '#FF8FA3'; ctx.lineWidth = 4; ctx.lineJoin = 'round'; ctx.beginPath();
+    pts.forEach(function (q, k) { var xx = x(q[0]), yy = H - (q[1] - lo) / (hi - lo) * H; if (k) ctx.lineTo(xx, yy); else ctx.moveTo(xx, yy); });
+    ctx.stroke();
+  }
+  // Ende einer Session mit Puls: Stufen (Finder) oder ganze Session auswerten.
+  function pulseFinish(record) {
+    var S = session.pulse; if (!S) return;
+    pulseStop();
+    if (S.err || S.t.length < PPG_HZ * 20) { record.pulse = { fehler: S.err || 'zu wenig Kamerabilder' }; return; }
+    if (session.stages) {
+      var st = session.marks.map(function (m) {
+        var r = pulseStats(S, m.t0 + RES_SKIP, m.t1, m.rate); r.rate = m.rate; return r;
+      });
+      var best = resonanceBest(st);
+      record.finder = { stages: st, best: best ? best.rate : null, stageSec: RES_STAGE_SEC };
+      if (best) { settings.resonance = { rate: best.rate, at: Date.now(), amp: best.amp, coh: best.coh }; persistSettings(); }
+    } else {
+      record.pulse = pulseStats(S, session.marks[0].t0 + 30, nowS(), session.rate);
+    }
+  }
 
   // ======================================================================
   // ---------- Wim Hof (aus ice-breath uebernommen, v2.0) ----------
@@ -1898,7 +2252,7 @@
     entries.sort(function (a, b) { return a.s.startedAt - b.s.startedAt; });
     var d = dayKeyToLocalDate(key);
     var lines = ['ATMUNG ' + key + ' (' + WEEKDAYS[d.getDay()] + ')'];
-    var parts = [], totalMin = 0, holds = [];
+    var parts = [], totalMin = 0, holds = [], cohs = [], resBest = null;
     entries.forEach(function (e) {
       var s = e.s;
       if (e.kind === 'wh') {
@@ -1913,12 +2267,24 @@
         totalMin += min;
       } else {
         var m = minutesOf(s.endedAt - s.startedAt);
-        lines.push(hhmm(s.startedAt) + ' ' + techniqueLabel(s.techniqueId) + ': ' + runden(s.completedRounds) + ' | ' + m + ' min');
-        parts.push(techniqueLabel(s.techniqueId) + ' ' + m + ' min');
+        if (s.finder) {
+          lines.push(hhmm(s.startedAt) + ' Resonanz-Finder: ' + (s.finder.best ? 'bestes Tempo ' + fmt1(s.finder.best) + '/min' : 'kein brauchbares Signal') +
+            ' (' + s.finder.stages.map(function (x) { return fmt1(x.rate) + ': ' + (x.amp != null && x.q >= MIN_Q ? fmt1(x.amp) : '–'); }).join(' · ') + ' Schwankung) | ' + m + ' min');
+          parts.push('Resonanz-Finder ' + m + ' min');
+          if (s.finder.best) resBest = s.finder.best;
+        } else {
+          var pu = s.pulse && s.pulse.amp != null && s.pulse.q >= MIN_Q ? s.pulse : null;
+          lines.push(hhmm(s.startedAt) + ' ' + techniqueLabel(s.techniqueId) + (s.rate ? ' (' + fmt1(s.rate) + '/min)' : '') + ': ' + (s.rate ? s.completedRounds + ' Atemzüge' : runden(s.completedRounds)) +
+            (pu ? ', Puls-Schwankung ' + fmt1(pu.amp) + '/min' + (pu.coh != null ? ', Kohärenz ' + pu.coh + ' %' : '') : '') + ' | ' + m + ' min');
+          parts.push(techniqueLabel(s.techniqueId) + ' ' + m + ' min');
+          if (pu && pu.coh != null) cohs.push(pu.coh);
+        }
         totalMin += m;
       }
     });
     var json = { datum: key, atmung_ok: true, atmung: parts.join('; '), atmung_min: totalMin };
+    if (resBest) json.resonanz_bpm = resBest;
+    if (cohs.length) json.atem_kohaerenz = Math.round(mean(cohs));
     if (holds.length) {
       json.wimhof_hold_avg_s = Math.round(mean(holds) / 1000);
       json.wimhof_hold_max_s = Math.round(Math.max.apply(null, holds) / 1000);
@@ -2056,6 +2422,17 @@
     var ee = settings.techniqueSeconds.extendedExhale;
     document.getElementById('tc-pattern-extendedExhale').textContent = ee.inhale + ' ein, ' + ee.exhale + ' aus';
 
+    var rt = resolveTechnique('resonance'), rs = settings.resonance;
+    document.getElementById('tc-rounds-resonance').textContent = String(rt.rounds);
+    document.getElementById('tc-duration-resonance').textContent = '≈ ' + formatClock(techniqueTotalSeconds(rt));
+    document.getElementById('toggle-res-pulse').checked = !!settings.resonancePulse;
+    var lastP = null;
+    for (var li = sessions.length - 1; li >= 0; li--) if (sessions[li].techniqueId === 'resonance' && sessions[li].pulse && sessions[li].pulse.amp != null) { lastP = sessions[li].pulse; break; }
+    document.getElementById('tc-desc-resonance').innerHTML = (rs.rate
+      ? 'Dein Tempo: <strong>' + fmt1(rs.rate) + ' Atemzüge pro Minute</strong> (' + fmt1(rt.phases[0].seconds) + ' s ein, ' + fmt1(rt.phases[1].seconds) + ' s aus), gefunden am ' + new Date(rs.at).toLocaleDateString('de-DE') + '.'
+      : 'Noch nicht gemessen: Der <strong>Resonanz-Finder</strong> probiert fünf Tempos und misst per Kamera, bei welchem dein Puls am stärksten mitschwingt. Bis dahin 6 pro Minute.') +
+      (lastP ? ' Zuletzt: Puls-Schwankung ' + fmt1(lastP.amp) + '/min' + (lastP.coh != null ? ', Kohärenz ' + lastP.coh + ' %' : '') + '.' : '');
+
     document.getElementById('wh-home-summary').textContent =
       whSettings.roundCount + ' Runden × ' + whSettings.breathsPerRound + ' Atemzüge';
     document.getElementById('tc-duration-wimhof').textContent = '≈ ' + formatClock(whEstimateSec());
@@ -2082,7 +2459,7 @@
   }
 
   var ROUNDS_META = {
-    box: { min: 1, max: 20 }, fourSevenEight: { min: 1, max: 20 }, coherent: { min: 1, max: 30 },
+    resonance: { min: 10, max: 150 }, box: { min: 1, max: 20 }, fourSevenEight: { min: 1, max: 20 }, coherent: { min: 1, max: 30 },
     physiologicalSigh: { min: 1, max: 10 }, extendedExhale: { min: 1, max: 20 },
     alternateNostril: { min: 2, max: 20 }, bhramari: { min: 1, max: 20 },
     bellows: { min: 5, max: 40 }, sitali: { min: 3, max: 20 }, lionsBreath: { min: 3, max: 15 }
@@ -2099,9 +2476,30 @@
   });
   document.querySelectorAll('[data-start]').forEach(function (btn) {
     btn.addEventListener('click', function () {
-      startSession(resolveTechnique(btn.getAttribute('data-start')));
+      var id = btn.getAttribute('data-start');
+      startSession(resolveTechnique(id), { pulse: id === 'resonance' && settings.resonancePulse });
     });
   });
+  document.getElementById('toggle-res-pulse').addEventListener('change', function (e) {
+    settings.resonancePulse = e.target.checked; persistSettings();
+  });
+  function startFinder() {
+    var stages = RES_RATES.map(function (rate) {
+      var sec = resonanceSeconds(rate);
+      var phases = ['inhale', 'exhale'].map(function (k) {
+        return { key: k, label: PHASE_META[k].label, visual: PHASE_META[k].visual, hint: breathHint(k, 'nose'), seconds: sec[k], fromScale: 0.55, toScale: 1.0 };
+      });
+      return { rate: rate, phases: phases, rounds: Math.max(3, Math.round(RES_STAGE_SEC * rate / 60)) };
+    });
+    startSession({ id: 'resonanceFinder', label: 'Resonanz-Finder', phases: stages[0].phases, rounds: stages[0].rounds, rate: stages[0].rate, alternates: false },
+      { pulse: true, stages: stages });
+  }
+  document.getElementById('btn-res-finder').addEventListener('click', function () {
+    document.getElementById('res-intro-min').textContent = RES_STAGE_SEC % 60 ? RES_STAGE_SEC + ' Sekunden' : (RES_STAGE_SEC / 60) + ' Minuten';
+    showScreen('res-intro');
+  });
+  document.getElementById('btn-res-go').addEventListener('click', startFinder);
+  document.getElementById('btn-res-back').addEventListener('click', goHome);
 
   // ---------- Custom editor ----------
   var CUSTOM_STEPPER_META = {
@@ -2255,15 +2653,48 @@
 
   function renderSummary(record) {
     lastRecord = record;
+    var finder = record.techniqueId === 'resonanceFinder';
     var baseSeconds = settings.techniqueSeconds[record.techniqueId];
-    feedbackBase = {
+    feedbackBase = finder ? null : {
       rounds: resolveTechnique(record.techniqueId).rounds,
       seconds: baseSeconds ? Object.assign({}, baseSeconds) : null
     };
+    document.getElementById('summary-feedback-card').style.display = finder ? 'none' : '';
+    document.getElementById('summary-extra').innerHTML = resonanceSummaryHtml(record);
     document.getElementById('summary-technique').textContent = techniqueLabel(record.techniqueId);
     document.getElementById('summary-rounds').textContent = record.completedRounds + ' / ' + record.plannedRounds;
     document.getElementById('summary-duration').textContent = formatDurationLong((record.endedAt - record.startedAt) / 1000);
     document.getElementById('feedback-result').textContent = '';
+  }
+
+  // Zusatzkarte: Finder-Ergebnis (Tabelle) oder Puls einer Resonanz-Session.
+  function resonanceSummaryHtml(r) {
+    if (r.finder) {
+      var st = r.finder.stages, best = r.finder.best;
+      var ma = Math.max.apply(null, st.map(function (s) { return s.amp || 0; })) || 1;
+      var rows = st.map(function (s) {
+        var ok = s.amp != null && s.q >= MIN_Q;
+        return '<tr' + (s.rate === best ? ' class="best"' : '') + '><td>' + fmt1(s.rate) + '/min</td>' +
+          '<td>' + (ok ? '<span class="res-bar" style="width:' + Math.round(s.amp / ma * 60) + 'px"></span> ' + fmt1(s.amp) : '–') + '</td>' +
+          '<td>' + (ok && s.coh != null ? s.coh + ' %' : '–') + '</td><td><span class="qdot ' + (s.q >= GOOD_Q ? 'good' : s.q >= MIN_Q ? 'warn' : 'bad') + '"></span></td></tr>';
+      }).join('');
+      var head = best
+        ? '<div class="setting-label">Dein Resonanz-Tempo</div><div style="font-size:1.6em;font-weight:800;color:var(--accent2)">' + fmt1(best) + ' Atemzüge pro Minute</div>' +
+          '<p class="subtitle" style="margin:6px 0 10px">Gespeichert für „Mein Resonanz-Tempo“.' +
+          (best === RES_RATES[0] || best === RES_RATES[RES_RATES.length - 1] ? ' Es liegt am Rand der Skala; in ein paar Tagen wiederholen.' : '') + '</p>'
+        : '<div class="setting-label">Kein Ergebnis</div><p class="subtitle" style="margin:6px 0 10px">In keiner Stufe war das Pulssignal brauchbar. Finger locker auflegen, nicht drücken, Hand ruhig halten, und noch einmal versuchen.</p>';
+      return '<div class="card">' + head + '<table class="res-table"><tr><th>Tempo</th><th>Schwankung</th><th>Kohärenz</th><th>Signal</th></tr>' + rows + '</table>' +
+        '<p class="subtitle" style="margin:10px 0 0">Schwankung = wie stark der Puls im Atemtakt steigt und fällt (Schläge/min). Höher ist besser. Keine Diagnose.</p></div>';
+    }
+    if (r.pulse) {
+      if (r.pulse.fehler) return '<div class="card"><p class="subtitle" style="margin:0">Puls: ' + r.pulse.fehler + '</p></div>';
+      var q = r.pulse.q;
+      return '<div class="card" style="text-align:center"><div class="setting-label">Puls während der Session</div>' +
+        (r.pulse.amp != null && q >= MIN_Q
+          ? '<div style="font-size:1.3em;font-weight:700">Schwankung ' + fmt1(r.pulse.amp) + '/min' + (r.pulse.coh != null ? ' · Kohärenz ' + r.pulse.coh + ' %' : '') + '</div><p class="subtitle" style="margin:6px 0 0">Ø Puls ' + r.pulse.hr + ' · <span class="qdot ' + (q >= GOOD_Q ? 'good' : 'warn') + '"></span>Signal ' + Math.round(q * 100) + ' %</p>'
+          : '<p class="subtitle" style="margin:6px 0 0">Signal zu unruhig für eine Auswertung (' + Math.round(q * 100) + ' %).</p>') + '</div>';
+    }
+    return '';
   }
 
   // ---------- History ----------
@@ -2286,7 +2717,9 @@
 
     // Techniken und Wim Hof gemischt, neueste zuerst.
     var entries = sessions.map(function (s) {
-      return { at: s.startedAt, title: techniqueLabel(s.techniqueId), right: runden(s.completedRounds), dur: s.endedAt - s.startedAt };
+      var right = s.finder ? (s.finder.best ? 'Tempo ' + fmt1(s.finder.best) + '/min' : 'ohne Ergebnis')
+        : (s.rate ? s.completedRounds + ' Atemzüge' : runden(s.completedRounds)) + (s.pulse && s.pulse.coh != null ? ' · Koh. ' + s.pulse.coh + ' %' : '');
+      return { at: s.startedAt, title: techniqueLabel(s.techniqueId), right: right, dur: s.endedAt - s.startedAt };
     }).concat(whSessions.map(function (s) {
       return { at: s.startedAt, title: 'Wim Hof', right: runden(s.rounds.length) + ' · Ø ' + formatClockMs(whAvgMs(s)), dur: whDurationMs(s) };
     })).sort(function (a, b) { return b.at - a.at; });
@@ -2313,6 +2746,39 @@
   document.getElementById('btn-history-back').addEventListener('click', goHome);
   document.getElementById('btn-cancel-session').addEventListener('click', cancelSession);
   document.getElementById('btn-summary-done').addEventListener('click', goHome);
+
+  // ---------- Selbsttest Resonanz (Konsole: bwResTests()) ----------
+  // Synthetischer Kamera-Verlauf: Puls 62/min, schwingt mit Amplitude A im Atemtakt rate.
+  function synthPPG(rate, A, sec) {
+    var S = { t: [], r: [], g: [] }, ph = 0;
+    for (var i = 0; i < sec * 30; i++) {
+      var t = i / 30 + (Math.random() - 0.5) * 0.004;
+      ph += (62 + A * Math.sin(2 * Math.PI * t * rate / 60)) / 60 / 30;
+      var f = ph % 1, p = f < 0.15 ? f / 0.15 : Math.max(0, 1 - (f - 0.15) / 0.5), v = 150 - 6 * p + (Math.random() - 0.5) * 0.6;
+      S.t.push(t); S.r.push(v); S.g.push(v * 0.4);
+    }
+    return S;
+  }
+  window.bwResTests = function () {
+    var ok = 0, fail = 0, T = function (n, c, i) { if (c) { ok++; console.log('OK   ' + n); } else { fail++; console.error('FAIL ' + n + (i !== undefined ? ' -> ' + JSON.stringify(i) : '')); } };
+    var a = pulseStats(synthPPG(5.5, 6, 100), 0, 100, 5.5);
+    T('Puls erkannt', a.hr >= 60 && a.hr <= 64, a);
+    T('Schwankung ~12 (2 x 6)', a.amp >= 9 && a.amp <= 14, a);
+    T('Kohaerenz hoch bei sauberer Schwingung', a.coh >= 50, a);
+    T('Gipfel bei Atemfrequenz', Math.abs(a.fPeak - 5.5) <= 0.6, a);
+    var short = pulseStats(synthPPG(5.5, 4.5, 42), 0, 42, 5.5);
+    T('kurzes Fenster (42 s) liefert Schwankung', short.amp != null, short);
+    var flat = pulseStats(synthPPG(5.5, 0, 100), 0, 100, 5.5);
+    T('ohne Schwingung kleine Schwankung', flat.amp != null && flat.amp < 3, flat);
+    var st = RES_RATES.map(function (r) { var x = pulseStats(synthPPG(r, Math.max(1, 7 - 5 * Math.abs(r - 5.5)), 100), 0, 100, r); x.rate = r; return x; });
+    T('Finder waehlt 5,5', (resonanceBest(st) || {}).rate === 5.5, st);
+    var bad = RES_RATES.map(function (r) { return { rate: r, amp: null, coh: null, q: 0.2 }; });
+    T('ohne Signal kein Ergebnis', resonanceBest(bad) === null);
+    var sec = resonanceSeconds(5.5);
+    T('40:60 bei 5,5/min', sec.inhale === 4.4 && Math.abs(sec.inhale + sec.exhale - 60 / 5.5) < 0.06, sec);
+    console.log('Resonanz-Selbsttest: ' + ok + ' OK, ' + fail + ' Fehler');
+    return { ok: ok, fail: fail };
+  };
 
   // ---------- Init ----------
   // Erinnerung bei jedem Start neu einplanen: Android verwirft die Alarme

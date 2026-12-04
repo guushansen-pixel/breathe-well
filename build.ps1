@@ -149,6 +149,66 @@ if ($java -notmatch [regex]::Escape($localClientNeedle)) {
 $reminderBridgeClass = "private class ReminderBridge {`n        @JavascriptInterface`n        public void setReminder(final int hour, final int minute) {`n            runOnUiThread(new Runnable() {`n                public void run() {`n                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&`n                            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {`n                        requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1001);`n                    }`n                    ReminderScheduler.enable(MainActivity.this, hour, minute);`n                }`n            });`n        }`n`n        @JavascriptInterface`n        public void cancelReminder() {`n            runOnUiThread(new Runnable() {`n                public void run() { ReminderScheduler.disable(MainActivity.this); }`n            });`n        }`n    }`n`n    " + $localClientNeedle
 $java = $java -replace [regex]::Escape($localClientNeedle), $reminderBridgeClass
 
+# Patch 8 (seit v2.3, Resonanz-Finder): Kamera fuer den Puls per getUserMedia.
+# Wie koerper-laboruild.ps1 (dort am Pixel bestaetigt): WebChromeClient gibt nur
+# Video frei (kein Mikrofon) und fragt die CAMERA-Berechtigung erst beim ersten
+# Messen. Der WebView laedt nur die eigenen lokalen Seiten, die App hat kein Internet.
+$camNeedle = 'webView.setWebViewClient(new LocalWebViewClient());'
+if ($java.IndexOf($camNeedle) -lt 0) { throw "Kamera: Patchziel setWebViewClient fehlt" }
+$java = $java.Replace($camNeedle, $camNeedle + "`n        webView.setWebChromeClient(new CamChromeClient());")
+$camClassNeedle = 'private class ReminderBridge {'
+if ($java.IndexOf($camClassNeedle) -lt 0) { throw "Kamera: Patchziel ReminderBridge fehlt" }
+$camClass = @'
+private static final int REQ_CAMERA = 4843;
+    private android.webkit.PermissionRequest pendingCam;
+
+    private class CamChromeClient extends android.webkit.WebChromeClient {
+        @Override
+        public void onPermissionRequest(final android.webkit.PermissionRequest request) {
+            runOnUiThread(() -> {
+                boolean video = false;
+                for (String r : request.getResources()) {
+                    if (android.webkit.PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r)) video = true;
+                }
+                if (!video) { request.deny(); return; }
+                if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                    request.grant(new String[] { android.webkit.PermissionRequest.RESOURCE_VIDEO_CAPTURE });
+                    return;
+                }
+                if (pendingCam != null) pendingCam.deny();
+                pendingCam = request;
+                requestPermissions(new String[] { Manifest.permission.CAMERA }, REQ_CAMERA);
+            });
+        }
+
+        @Override
+        public void onPermissionRequestCanceled(android.webkit.PermissionRequest request) {
+            if (request == pendingCam) pendingCam = null;
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode != REQ_CAMERA || pendingCam == null) return;
+        android.webkit.PermissionRequest r = pendingCam;
+        pendingCam = null;
+        if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            r.grant(new String[] { android.webkit.PermissionRequest.RESOURCE_VIDEO_CAPTURE });
+        } else {
+            r.deny();
+        }
+    }
+
+    private class ReminderBridge {
+'@
+$java = $java.Replace($camClassNeedle, $camClass)
+$manifest = [System.IO.File]::ReadAllText($manifestPath)
+$camPerm = '<uses-permission android:name="android.permission.VIBRATE" />'
+if ($manifest.IndexOf($camPerm) -lt 0) { throw "Kamera: VIBRATE-Zeile im Manifest fehlt" }
+$manifest = $manifest.Replace($camPerm, $camPerm + "`n    <uses-permission android:name=`"android.permission.CAMERA`" />`n    <uses-feature android:name=`"android.hardware.camera`" android:required=`"false`" />`n    <uses-feature android:name=`"android.hardware.camera.flash`" android:required=`"false`" />")
+Write-TextNoBom -Path $manifestPath -Content $manifest
+
 Write-TextNoBom -Path $mainActivityPath -Content $java
 
 Write-Host "  [ok] Patches angewendet (Portrait-Lock, Keep-Screen-On, Predictive Back, Erinnerung)" -ForegroundColor Green
