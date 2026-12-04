@@ -114,3 +114,5 @@ v2.3 (code 16, 2026-12-04): **Resonanz** (Roadmap-Punkt 2). Kamera-Puls (Verfahr
 - Export: Zeilen für Finder und Puls, JSON `resonanz_bpm`, `atem_kohaerenz` (Debrief-Skill angepasst).
 - Wrapper: CAMERA-Berechtigung + `CamChromeClient` (Patch 8). Damit ist der Anspruch „keine Gerätedaten“ bewusst um die Kamera erweitert (nur lokal, nur Helligkeitswerte, kein Bild wird gespeichert).
 Test: `bwResTests()` (9/9) mit synthetischem Kamera-Signal; Finder und Puls-Session im Browser mit `window.BW_FAKE_CAM = true` durchgespielt. Gefundener Fehler, auch in koerper-labor: `rsaSwing` verwarf knappe Fenster bei krummer Atemperiode (Prüfung auf ganze Atemzüge korrigiert). **Am Gerät offen:** Kamera/Blitz in Breathe Well, Wärme bei 11 min Blitz, Signal bei echtem Finger, ob das Ergebnis über Tage stabil ist.
+
+Gerätetest 2.3 (Pixel, 2026-12-04): Finder läuft komplett durch, Kamera-Erlaubnis und Blitz gehen, Signal in allen Stufen grün. Erstes Ergebnis lag am Rand der Skala (4,5/min) – Erweiterung nach unten / Reihenfolge-Effekt prüfen.
