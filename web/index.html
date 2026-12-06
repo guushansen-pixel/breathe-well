@@ -301,6 +301,7 @@
   .badge-row.locked { color: var(--fg-dim); opacity: 0.6; }
 
   #screen-wh-cold { align-items: center; justify-content: center; text-align: center; }
+  .bolt-big { padding: 34px 16px; font-size: 1.25em; }
   .cold-clock { font-size: 4em; font-weight: 800; font-variant-numeric: tabular-nums; margin: 20px 0; }
   .cold-best { color: var(--fg-dim); margin-bottom: 24px; }
 </style>
@@ -356,6 +357,16 @@
       <div class="tc-links">
         <button class="icon-btn" id="btn-res-finder">Resonanz-Finder</button>
       </div>
+    </div>
+
+    <div class="card technique-card" data-technique="bolt">
+      <span class="last-used-tag" style="display:none">Zuletzt</span>
+      <div class="tc-head">
+        <div class="tc-title">BOLT-Test</div>
+        <div class="tc-duration" id="tc-bolt-last"></div>
+      </div>
+      <div class="tc-desc" id="tc-desc-bolt"></div>
+      <button class="primary" id="btn-bolt">Messen</button>
     </div>
 
     <div class="card technique-card" data-technique="box">
@@ -939,6 +950,15 @@
     <button class="secondary" id="btn-wh-cold-back">Zurück</button>
   </div>
 
+  <!-- BOLT-Test (seit v2.6) -->
+  <div id="screen-bolt" class="screen">
+    <h2>BOLT-Test</h2>
+    <div class="card" id="bolt-main"></div>
+    <div id="bolt-hist"></div>
+    <div style="flex:1"></div>
+    <button class="secondary" id="btn-bolt-back">Zurück</button>
+  </div>
+
   <!-- Import aus Ice Breath -->
   <div id="screen-import" class="screen">
     <h2>Ice-Breath-Daten übernehmen</h2>
@@ -1252,6 +1272,7 @@
     // Kaelte-Timer nicht unsichtbar weiterlaufen lassen - wie beim
     // Zurueck-Knopf stoppen, damit auch die Bestzeit gespeichert wird.
     if (state.screen === 'wh-cold' && cold.running) toggleCold();
+    if (state.screen === 'bolt') boltStop();
     showScreen('home', { pushHistory: false });
     renderHome();
   });
@@ -2332,6 +2353,95 @@
   document.getElementById('btn-wh-cold').addEventListener('click', function () { renderColdBest(); showScreen('wh-cold'); });
 
   // ======================================================================
+  // ---------- BOLT-Test (seit v2.6) ----------
+  // Body Oxygen Level Test nach McKeown: nach einem normalen Ausatmen Nase zu und die Sekunden
+  // bis zum ersten deutlichen Atemdrang. Am besten morgens unter gleichen Bedingungen; als
+  // Tageswert zaehlt die erste Messung des Tages. Richtwerte nur grob, Vergleich mit sich selbst zaehlt.
+  var BOLT_K = 'breathewell.bolt.v1', BOLT_CALM = 60, BOLT_MIN = 3;
+  var bolts = loadJSON(BOLT_K, []);
+  function persistBolts() { saveJSON(BOLT_K, bolts); healthOsPush(); }
+  /** Tageswerte: je Tag die erste Messung, nach Datum sortiert. */
+  function boltDaily(list) {
+    var by = {};
+    list.slice().sort(function (a, b) { return a.at - b.at; }).forEach(function (b) { var k = dayKey(b.at); if (!by[k]) by[k] = { day: k, s: b.s, at: b.at }; });
+    return Object.keys(by).sort().map(function (k) { return by[k]; });
+  }
+  function boltBand(s) { return s < 10 ? 'sehr niedrig' : s < 20 ? 'niedrig' : s < 30 ? 'mittel' : s < 40 ? 'gut' : 'sehr gut'; }
+  /** Schnitt der letzten 7 Tage gegen die 7 davor (je mindestens 3 Tageswerte). */
+  function boltTrend(daily, todayKey) {
+    var end = dayKeyToLocalDate(todayKey).getTime(), a = [], b = [];
+    daily.forEach(function (d) {
+      var age = Math.round((end - dayKeyToLocalDate(d.day).getTime()) / 864e5);
+      if (age >= 0 && age < 7) a.push(d.s); else if (age >= 7 && age < 14) b.push(d.s);
+    });
+    return { now: a.length >= 3 ? mean(a) : null, before: b.length >= 3 ? mean(b) : null, nNow: a.length };
+  }
+  function boltTrendText(tr) {
+    if (tr.now == null) return '';
+    var t = 'Ø 7 Tage ' + Math.round(tr.now) + ' s';
+    if (tr.before != null) { var d = tr.now - tr.before; t += ' (vorher ' + Math.round(tr.before) + ' s' + (Math.abs(d) >= 1 ? ' ' + (d > 0 ? '↑' : '↓') : '') + ')'; }
+    return t;
+  }
+  function boltChart(daily) {
+    var d = daily.slice(-30); if (d.length < 2) return '';
+    var W = 320, H = 130, P = 24, hi = Math.max(40, Math.max.apply(null, d.map(function (x) { return x.s; })) + 5);
+    var X = function (i) { return P + i * (W - P - 8) / (d.length - 1); }, Y = function (v) { return 8 + (hi - v) * (H - 30) / hi; };
+    var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto;display:block">';
+    [10, 20, 30, 40].forEach(function (g) { if (g > hi) return; s += '<line x1="' + P + '" x2="' + (W - 4) + '" y1="' + Y(g) + '" y2="' + Y(g) + '" stroke="currentColor" stroke-opacity=".12"/><text x="2" y="' + (Y(g) + 4) + '" font-size="10" fill="currentColor" fill-opacity=".55">' + g + '</text>'; });
+    s += '<polyline fill="none" stroke="var(--accent2)" stroke-width="2.5" stroke-linejoin="round" points="' + d.map(function (x, i) { return X(i).toFixed(1) + ',' + Y(x.s).toFixed(1); }).join(' ') + '"/>';
+    d.forEach(function (x, i) { s += '<circle cx="' + X(i).toFixed(1) + '" cy="' + Y(x.s).toFixed(1) + '" r="3" fill="var(--accent2)"/>'; });
+    var lab = function (k) { return k.slice(8, 10) + '.' + k.slice(5, 7) + '.'; };
+    s += '<text x="' + P + '" y="' + (H - 4) + '" font-size="10" fill="currentColor" fill-opacity=".55">' + lab(d[0].day) + '</text><text x="' + (W - 4) + '" y="' + (H - 4) + '" font-size="10" text-anchor="end" fill="currentColor" fill-opacity=".55">' + lab(d[d.length - 1].day) + '</text>';
+    return s + '</svg>';
+  }
+  function boltHome() {
+    var daily = boltDaily(bolts), last = daily[daily.length - 1], today = dayKey(Date.now());
+    document.getElementById('tc-bolt-last').textContent = last ? last.s + ' s' : '≈ 2:00';
+    document.getElementById('tc-desc-bolt').textContent = !last
+      ? 'Wie lange kommst du nach normalem Ausatmen ohne Atemdrang aus? Ein Morgenwert, der zeigt, ob dein Atemtraining wirkt.'
+      : (last.day === today ? 'Heute ' : 'Zuletzt ' + last.day.slice(8, 10) + '.' + last.day.slice(5, 7) + '.: ') + last.s + ' s (' + boltBand(last.s) + ')' +
+        (boltTrendText(boltTrend(daily, today)) ? ' · ' + boltTrendText(boltTrend(daily, today)) : '') + '.';
+  }
+  var boltSt = { step: 'intro', timer: 0 };
+  function boltStop() { clearInterval(boltSt.timer); boltSt.timer = 0; }
+  function boltOpen() { boltStop(); boltSt = { step: 'intro', timer: 0 }; boltRender(); showScreen('bolt'); }
+  function boltRender() {
+    var m = document.getElementById('bolt-main'), st = boltSt.step, h = '';
+    if (st === 'intro') h = '<ul class="disclaimer-list" style="margin-top:0"><li>Am besten morgens nach dem Aufstehen, im Sitzen, vor Kaffee und Training.</li>' +
+      '<li>Erst eine Minute ruhig durch die Nase atmen.</li><li>Dann <strong>normal</strong> ausatmen (nicht tief), Nase zuhalten und die Zeit starten.</li>' +
+      '<li>Stoppen beim <strong>ersten deutlichen</strong> Atemdrang – nicht so lange wie möglich. Danach sollte der Atem ruhig weitergehen.</li></ul>' +
+      '<button class="primary" data-bolt="calm">Start: 1 Minute ruhig atmen</button><div style="height:8px"></div><button class="secondary" data-bolt="ready">Direkt messen</button>';
+    else if (st === 'calm') h = '<p style="text-align:center;margin:0">Ruhig durch die Nase atmen …</p><div class="cold-clock" id="bolt-clock">' + BOLT_CALM + '</div><button class="secondary" data-bolt="ready">Jetzt messen</button>';
+    else if (st === 'ready') h = '<p style="text-align:center;margin-top:0">Normal ausatmen, Nase zuhalten –<br>dann tippen.</p><button class="primary bolt-big" data-bolt="run">Nase zu – Start</button>';
+    else if (st === 'run') h = '<p style="text-align:center;margin-top:0">Warte auf den ersten Atemdrang …</p><div class="cold-clock" id="bolt-clock">0</div><button class="primary bolt-big" data-bolt="stop">Atemdrang – Stopp</button>';
+    else if (st === 'done') {
+      var s = boltSt.s;
+      h = s == null ? '<p style="text-align:center;margin-top:0">Unter ' + BOLT_MIN + ' Sekunden – vermutlich zu früh getippt. Nicht gespeichert.</p><button class="primary" data-bolt="ready">Noch einmal</button>'
+        : '<div class="setting-label" style="text-align:center">Dein BOLT</div><div class="cold-clock" style="color:var(--accent2)">' + s + ' s</div>' +
+          '<p class="subtitle" style="text-align:center;margin:0 0 10px">Richtwert: ' + boltBand(s) + '. Musstest du danach tief Luft holen, war es zu lang – beim nächsten Mal früher stoppen.</p>' +
+          '<button class="secondary" data-bolt="undo">Verwerfen</button>';
+    }
+    m.innerHTML = h;
+    var daily = boltDaily(bolts), tr = boltTrend(daily, dayKey(Date.now()));
+    document.getElementById('bolt-hist').innerHTML = daily.length ? '<div class="card"><div class="setting-label">Verlauf (Tageswert = erste Messung)</div>' + boltChart(daily) +
+      '<p class="subtitle" style="margin:6px 0 0">' + (boltTrendText(tr) || daily.length + (daily.length === 1 ? ' Tag' : ' Tage') + ' gemessen') + '. Richtwerte nach McKeown: unter 10 s sehr niedrig, 20–30 mittel, ab 40 sehr gut – grob und wenig erforscht; zählt vor allem der Vergleich mit dir selbst.</p></div>' : '';
+  }
+  function boltGo(step) {
+    boltStop(); boltSt.step = step;
+    if (step === 'calm') { boltSt.end = Date.now() + BOLT_CALM * 1000 / FAST; boltSt.timer = setInterval(function () { var r = Math.ceil((boltSt.end - Date.now()) * FAST / 1000), c = document.getElementById('bolt-clock'); if (c) c.textContent = Math.max(0, r); if (r <= 0) { vibrate(VIB.sessionDone); boltGo('ready'); } }, 250); }
+    if (step === 'run') { boltSt.t0 = Date.now(); vibrate([40]); boltSt.timer = setInterval(function () { var c = document.getElementById('bolt-clock'); if (c) c.textContent = Math.floor((Date.now() - boltSt.t0) / 1000); }, 200); }
+    if (step === 'stop') {
+      var s = Math.round((Date.now() - boltSt.t0) / 1000);
+      boltSt.step = 'done'; boltSt.s = s >= BOLT_MIN ? s : null;
+      if (boltSt.s != null) { boltSt.rec = { at: Date.now(), s: s }; bolts.push(boltSt.rec); persistBolts(); }
+    }
+    if (step === 'undo') { bolts = bolts.filter(function (b) { return b !== boltSt.rec; }); persistBolts(); boltSt.step = 'intro'; }
+    boltRender();
+  }
+  document.getElementById('screen-bolt').addEventListener('click', function (e) { var b = e.target.closest('[data-bolt]'); if (b) boltGo(b.getAttribute('data-bolt')); });
+  document.getElementById('btn-bolt').addEventListener('click', boltOpen);
+  document.getElementById('btn-bolt-back').addEventListener('click', function () { boltStop(); goHome(); });
+
   // ---------- Text-Export fuer den Health-OS-Chat ----------
   // Format passend zum Skill health-os-debrief (Abschnitt "Atmung:
   // Breathe-Well-App"): Kopfzeile ATMUNG + Datum, eine Zeile je Session,
@@ -2345,10 +2455,12 @@
     var entries = [];
     sessions.forEach(function (s) { if (dayKey(s.endedAt) === key) entries.push({ kind: 'tech', s: s }); });
     whSessions.forEach(function (s) { if (dayKey(s.endedAt) === key) entries.push({ kind: 'wh', s: s }); });
-    if (!entries.length) return null;
+    var bd = boltDaily(bolts).filter(function (x) { return x.day === key; })[0];
+    if (!entries.length && !bd) return null;
     entries.sort(function (a, b) { return a.s.startedAt - b.s.startedAt; });
     var d = dayKeyToLocalDate(key);
     var lines = ['ATMUNG ' + key + ' (' + WEEKDAYS[d.getDay()] + ')'];
+    if (bd) lines.push(hhmm(bd.at) + ' BOLT-Test: ' + bd.s + ' s (erster Atemdrang nach normalem Ausatmen)');
     var parts = [], totalMin = 0, holds = [], cohs = [], resBest = null;
     entries.forEach(function (e) {
       var s = e.s;
@@ -2379,7 +2491,8 @@
         totalMin += m;
       }
     });
-    var json = { datum: key, atmung_ok: true, atmung: parts.join('; '), atmung_min: totalMin };
+    var json = entries.length ? { datum: key, atmung_ok: true, atmung: parts.join('; '), atmung_min: totalMin } : { datum: key };
+    if (bd) json.bolt_s = bd.s;
     if (resBest) json.resonanz_bpm = resBest;
     if (cohs.length) json.atem_kohaerenz = Math.round(mean(cohs));
     if (holds.length) {
@@ -2400,7 +2513,7 @@
   }
   function healthOsToday() {
     var k = dayKey(Date.now());
-    var any = sessions.some(function (s) { return dayKey(s.endedAt) === k; }) || whSessions.some(function (s) { return dayKey(s.endedAt) === k; });
+    var any = sessions.some(function (s) { return dayKey(s.endedAt) === k; }) || whSessions.some(function (s) { return dayKey(s.endedAt) === k; }) || bolts.some(function (b) { return dayKey(b.at) === k; });
     return any ? dayExportText(k) : '';
   }
   setTimeout(healthOsPush, 3000);   // auch beim Start: was heute schon da ist
@@ -2532,6 +2645,7 @@
       : 'Noch nicht gemessen: Der <strong>Resonanz-Finder</strong> probiert fünf Tempos und misst per Kamera, bei welchem dein Puls am stärksten mitschwingt. Bis dahin 6 pro Minute.') +
       (lastP ? ' Zuletzt: Puls-Schwankung ' + fmt1(lastP.amp) + '/min' + (lastP.coh != null ? ', Kohärenz ' + lastP.coh + ' %' : '') + '.' : '');
 
+    boltHome();
     document.getElementById('wh-home-summary').textContent =
       whSettings.roundCount + ' Runden × ' + whSettings.breathsPerRound + ' Atemzüge';
     document.getElementById('tc-duration-wimhof').textContent = '≈ ' + formatClock(whEstimateSec());
@@ -2928,6 +3042,20 @@
     T('Herz: Regelkreis pendelt sich bei 5,2 ein', Math.abs(rr - 5.2) < 0.25, rr);
     var hres = heartResult({ start: 6, log: [{ lag: 0.1 }, { lag: -0.2 }, { lag: 0.3 }] }, 5.5);
     T('Herz: Ergebnis eingependelt', hres.settled && hres.end === 5.5 && hres.n === 3 && !heartResult({ start: 6, log: [{ lag: 1 }] }, 6).settled);
+    // BOLT (2.6)
+    var D = function (k, h) { return dayKeyToLocalDate(k).getTime() + h * 3600e3; };
+    var bl = [{ at: D('2026-12-02', 9), s: 30 }, { at: D('2026-12-02', 7), s: 22 }, { at: D('2026-12-01', 7), s: 20 }];
+    var dl = boltDaily(bl);
+    T('BOLT: Tageswert = erste Messung, sortiert', dl.length === 2 && dl[0].day === '2026-12-01' && dl[1].s === 22, dl);
+    T('BOLT: Richtwerte', boltBand(9) === 'sehr niedrig' && boltBand(15) === 'niedrig' && boltBand(25) === 'mittel' && boltBand(35) === 'gut' && boltBand(40) === 'sehr gut');
+    var many = []; for (var dd = 0; dd < 14; dd++) many.push({ day: dayKey(D('2026-12-14', 7) - dd * 864e5), s: dd < 7 ? 26 : 20 });
+    var tr = boltTrend(many, '2026-12-14');
+    T('BOLT: Trend 7 gegen 7 Tage', tr.now === 26 && tr.before === 20 && boltTrendText(tr) === 'Ø 7 Tage 26 s (vorher 20 s ↑)', tr);
+    var svB = bolts, svS = sessions, svW = whSessions;
+    bolts = [{ at: D('2026-12-03', 7), s: 24 }]; sessions = []; whSessions = [];
+    var ex = dayExportText('2026-12-03'), js = ex && JSON.parse(ex.split('ATMUNG-JSON-START\n')[1].split('\nATMUNG-JSON-ENDE')[0]);
+    T('BOLT: Export ohne Session nur mit bolt_s', ex && ex.indexOf('BOLT-Test: 24 s') > 0 && js.bolt_s === 24 && js.atmung_ok === undefined && dayExportText('2026-12-04') === null, ex);
+    bolts = svB; sessions = svS; whSessions = svW;
     console.log('Resonanz-Selbsttest: ' + ok + ' OK, ' + fail + ' Fehler');
     return { ok: ok, fail: fail };
   };
