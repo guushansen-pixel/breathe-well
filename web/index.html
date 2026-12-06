@@ -176,6 +176,8 @@
   /* --- Puls (Resonanz, seit v2.3) --- */
   .pulse-panel { display: none; padding: 0 18px 18px; text-align: center; }
   #screen-session.with-pulse .pulse-panel { display: block; }
+  .motion-info { display: none; padding: 0 18px 18px; text-align: center; }
+  #screen-session.with-motion .motion-info { display: block; }
   .pulse-panel canvas { width: 100%; height: 80px; background: rgba(0,0,0,0.18); border-radius: 10px; }
   .pulse-info { color: rgba(255,255,255,0.85); font-size: 0.95em; margin-top: 6px; }
   .qdot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: middle; background: #888; }
@@ -672,6 +674,14 @@
 
     <div class="card">
       <div class="toggle-row">
+        <span>Atem-Sensor<br><small class="subtitle" style="margin:0">Handy auf dem Bauch prüft, ob du dem Takt folgst</small></span>
+        <label class="switch"><input type="checkbox" id="toggle-motion"><span class="slider"></span></label>
+      </div>
+      <p class="subtitle" style="margin:8px 0 0">Im Liegen, Display nach oben, knapp unter den Rippen; Ton oder Vibration geben den Takt. Gilt für alle Techniken mit Takt (nicht Wim Hof, nicht Bellows). Läuft „Puls mitmessen“, ruht der Sensor – dann liegt der Finger auf der Kamera. Nichts wird aufgenommen, nur das Ergebnis gespeichert.</p>
+    </div>
+
+    <div class="card">
+      <div class="toggle-row">
         <span>Tägliche Erinnerung</span>
         <label class="switch"><input type="checkbox" id="toggle-reminder"><span class="slider"></span></label>
       </div>
@@ -732,6 +742,7 @@
       <canvas id="pulse-canvas" width="600" height="160"></canvas>
       <div class="pulse-info" id="pulse-info">Kamera startet …</div>
     </div>
+    <div class="pulse-info motion-info" id="motion-info"></div>
   </div>
 
   <!-- Summary -->
@@ -1050,6 +1061,7 @@
     resonance: { rate: null, at: null },
     resonancePulse: true,
     resonanceHeart: false,
+    breathSensor: false,
     techniqueRounds: { resonance: 55, box: 6, fourSevenEight: 4, coherent: 10, physiologicalSigh: 5, extendedExhale: 8, alternateNostril: 8, bhramari: 6, bellows: 20, sitali: 10, lionsBreath: 7 },
     // Nur fuer TECHNIQUES-Eintraege mit scaleSeconds:true (Box, Verlaengertes
     // Ausatmen) - deren Sekunden sind reine Verhaeltnis-Techniken ohne
@@ -1420,7 +1432,7 @@
       techniqueId: tech.id, phases: tech.phases, roundCount: tech.rounds,
       alternates: tech.alternates, rate: tech.rate || null,
       stages: opts.stages || null, stageIndex: 0, marks: [], breathLog: [], pulse: null,
-      hg: opts.heart ? { log: [], since: 0, start: tech.rate, last: null } : null,
+      hg: opts.heart ? { log: [], since: 0, start: tech.rate, last: null } : null, motion: null,
       readyMs: opts.pulse ? PULSE_READY_MS : READY_MS,
       roundIndex: 0, phaseIndex: 0, stage: 'ready',
       startedAt: Date.now(), phaseStartEpoch: Date.now(),
@@ -1429,9 +1441,12 @@
     audioInit();
     requestWakeLock();
     if (opts.pulse) pulseStart();
+    else if (settings.breathSensor && !opts.stages && cycleSec(tech.phases) >= MOT_MIN_CYCLE) { motionStart(); session.readyMs = MOT_READY_MS; }
+    document.getElementById('motion-info').innerHTML = '';
     document.getElementById('ready-technique-label').textContent = tech.label;
     document.getElementById('ready-hint').textContent = opts.pulse
       ? 'Finger locker auf Kamera und Blitz legen und ruhig halten.'
+      : session.motion ? 'Hinlegen und das Handy mit dem Display nach oben auf den Bauch legen, knapp unter den Rippen.'
       : 'Setz dich bequem hin und mach es dir gemütlich.';
     document.getElementById('pulse-info').textContent = 'Kamera startet …';
     sessionClass('stage-ready');
@@ -1440,7 +1455,7 @@
   }
 
   function sessionClass(cls) {
-    document.getElementById('screen-session').className = 'screen active ' + cls + (session && session.pulse ? ' with-pulse' : '');
+    document.getElementById('screen-session').className = 'screen active ' + cls + (session && session.pulse ? ' with-pulse' : '') + (session && session.motion ? ' with-motion' : '');
   }
   function renderRoundIndicator() {
     document.getElementById('round-indicator').textContent = session.stages
@@ -1456,6 +1471,7 @@
       document.getElementById('ready-count').textContent = String(remaining);
     }
     if (session.pulse) pulseLive();
+    if (session.motion) motionLive();
     if (elapsed >= session.readyMs) beginRound();
   }
 
@@ -1473,7 +1489,7 @@
   function beginPhaseVisuals() {
     var phase = session.phases[session.phaseIndex];
     session.breathLog.push({ t: nowS(), key: phase.key, dur: phase.seconds / FAST });
-    if (session.breathLog.length > 60) session.breathLog.shift();
+    if (session.breathLog.length > (session.motion ? 5000 : 60)) session.breathLog.shift();
     sessionClass('stage-active visual-' + phase.visual);
     document.getElementById('pacer-label').textContent = phase.label;
     var hint = phase.hint;
@@ -1508,6 +1524,7 @@
       document.getElementById('pacer-count').textContent = String(remaining);
     }
     if (session.pulse) pulseLive();
+    if (session.motion) motionLive();
   }
 
   function advancePhase() {
@@ -1548,6 +1565,7 @@
     if (session.rate) record.rate = session.rate;
     if (session.stages) record.plannedRounds = record.completedRounds = session.stages.length;
     if (session.pulse) pulseFinish(record);
+    if (session.motion) motionFinish(record);
     sessions.push(record);
     persistSessions();
     settings.lastTechniqueId = session.techniqueId;
@@ -1561,6 +1579,7 @@
     confirmDialog('Session wirklich abbrechen? Der Fortschritt wird nicht gespeichert.', function () {
       releaseWakeLock();
       pulseStop();
+      motionStop();
       session = null;
       goHome();
     });
@@ -1904,6 +1923,127 @@
   function heartResult(hg, endRate) {
     var last = hg.log.slice(-3), settled = last.length === 3 && last.every(function (x) { return Math.abs(x.lag) < HG_DEAD; });
     return { start: hg.start, end: endRate, settled: settled, n: hg.log.length, log: hg.log.slice(-40) };
+  }
+
+  // ---------- Atem-Sensor (seit v2.8) ----------
+  // Das Handy liegt mit dem Display nach oben auf dem Bauch, knapp unter den Rippen. Hebt und senkt
+  // sich die Bauchdecke, kippt es ein wenig; der Beschleunigungssensor sieht das als langsame
+  // Schwankung der Schwerkraft-Anteile. Ausgewertet wird die Hauptrichtung dieser Schwankung:
+  // wie gut sie dem Takt folgt (Korrelation mit dem Takt-Volumen bei bester Verzoegerung), wie
+  // weit der Atem dem Takt nachlaeuft und welches Tempo wirklich geatmet wurde.
+  // Keine Berechtigung, keine Aufnahme; es bleiben nur die Zahlen im Verlauf.
+  var MOT_HZ = 10, MOT_WIN = 30, MOT_WARM = 20, MOT_MIN_AMP = 0.015, MOT_MAX_AMP = 2.5, MOT_GOOD = 0.7, MOT_READY_MS = 10000, MOT_MIN_CYCLE = 4;
+  function cycleSec(phases) { return phases.reduce(function (s, p) { return s + p.seconds; }, 0); }
+  function motionStart() {
+    var M = { t: [], a: [], err: null, fn: null, iv: 0, lastLive: 0 };
+    session.motion = M;
+    var add = function (t, x, y, z) { if (M.t.length && t - M.t[M.t.length - 1] < 0.04) return; M.t.push(t); M.a.push([x, y, z]); };
+    if (window.BW_FAKE_MOTION) { M.iv = fakeMotion(add); return; }
+    if (!('DeviceMotionEvent' in window)) { M.err = 'Kein Bewegungssensor'; return; }
+    M.fn = function (e) { var g = e.accelerationIncludingGravity; if (g && g.x != null) add(nowS(), g.x, g.y, g.z); };
+    window.addEventListener('devicemotion', M.fn);
+  }
+  function motionStop() {
+    var M = session && session.motion; if (!M) return;
+    if (M.fn) window.removeEventListener('devicemotion', M.fn);
+    clearInterval(M.iv); M.fn = null; M.iv = 0;
+  }
+  // Browser-Attrappe: window.BW_FAKE_MOTION = true (folgt dem Takt, 0,8 s spaet) oder 'off' (eigener Rhythmus 9/min).
+  function fakeMotion(add) {
+    return setInterval(function () {
+      var t = nowS(), nz = function () { return (Math.random() - 0.5) * 0.04; };
+      var b = window.BW_FAKE_MOTION === 'off' ? 0.5 + 0.5 * Math.sin(2 * Math.PI * t * 9 / 60)
+        : (session && session.breathLog && session.breathLog.length ? breathVol(session.breathLog, t - 0.8) : 0);
+      add(t, 0.3 + 0.04 * b + nz(), 0.5 - 0.3 * b + nz(), 9.7 - 0.02 * b + nz());
+    }, 40);
+  }
+  function pCorr(x, y) {
+    var mx = pMean(x), my = pMean(y), sxy = 0, sxx = 0, syy = 0;
+    for (var i = 0; i < x.length; i++) { var a = x[i] - mx, b = y[i] - my; sxy += a * b; sxx += a * a; syy += b * b; }
+    return sxx > 0 && syy > 0 ? sxy / Math.sqrt(sxx * syy) : null;
+  }
+  /** Atem aus dem Sensor gegen den Takt in [from, to]. ts in s, acc = [[x,y,z]], log = breathLog.
+   *  -> {fit 0..1, lag s (positiv = Atem hinter dem Takt), rate /min, amp} | {still} | {moving} | null */
+  function breathFit(ts, acc, log, from, to) {
+    var i0 = 0, i, k; while (i0 < ts.length && ts[i0] < from - 10) i0++;   // 10 s Vorlauf fuer den Hochpass
+    var tt = [], ax = [[], [], []];
+    for (i = i0; i < ts.length && ts[i] <= to; i++) { tt.push(ts[i]); for (k = 0; k < 3; k++) ax[k].push(acc[i][k]); }
+    if (tt.length < 20 || tt[tt.length - 1] - tt[0] < 15) return null;
+    var f = ax.map(function (x) { var r = resample(tt, x, MOT_HZ); return movAvg(vsub(r, movAvg(r, 20 * MOT_HZ + 1)), 7); });
+    var n = f[0].length, s0 = Math.max(0, Math.ceil((from - tt[0]) * MOT_HZ)), C = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], a, b;
+    if (n - s0 < 15 * MOT_HZ) return null;
+    for (i = s0; i < n; i++) for (a = 0; a < 3; a++) for (b = 0; b < 3; b++) C[a][b] += f[a][i] * f[b][i];
+    var v = [0.6, 0.7, 0.4];
+    for (var it = 0; it < 40; it++) {
+      var w = [0, 0, 0]; for (a = 0; a < 3; a++) for (b = 0; b < 3; b++) w[a] += C[a][b] * v[b];
+      var nn = Math.sqrt(w[0] * w[0] + w[1] * w[1] + w[2] * w[2]) || 1; v = [w[0] / nn, w[1] / nn, w[2] / nn];
+    }
+    var sig = [], gt = [];
+    for (i = s0; i < n; i++) { sig.push(v[0] * f[0][i] + v[1] * f[1][i] + v[2] * f[2][i]); gt.push(tt[0] + i / MOT_HZ); }
+    var amp = pStd(sig);
+    if (amp < MOT_MIN_AMP) return { still: true, amp: amp };
+    if (amp > MOT_MAX_AMP) return { moving: true, amp: amp };
+    var best = null;
+    for (var L = -1; L <= 3.001; L += 0.2) {
+      var r = pCorr(sig, gt.map(function (t) { return breathVol(log, t - L); }));
+      if (r != null && (!best || Math.abs(r) > Math.abs(best.r))) best = { r: r, lag: L };
+    }
+    var m = pMean(sig), top = null;
+    for (var bpm = 2; bpm <= 20.001; bpm += 0.1) {
+      var om = 2 * Math.PI * bpm / 60, c = 0, s = 0;
+      for (i = 0; i < sig.length; i++) { c += (sig[i] - m) * Math.cos(om * gt[i]); s += (sig[i] - m) * Math.sin(om * gt[i]); }
+      if (!top || c * c + s * s > top.p) top = { p: c * c + s * s, bpm: bpm };
+    }
+    return { fit: best ? Math.abs(best.r) : 0, lag: best ? Math.round(best.lag * 10) / 10 : null, rate: Math.round(top.bpm * 10) / 10, amp: amp };
+  }
+  function motionText(r) {
+    if (!r) return '<span class="qdot"></span>Atem-Sensor sammelt …';
+    if (r.still) return '<span class="qdot bad"></span>Keine Atembewegung – Handy flach auf den Bauch';
+    if (r.moving) return '<span class="qdot bad"></span>Zu viel Bewegung – still liegen';
+    var good = r.fit >= MOT_GOOD;
+    return '<span class="qdot ' + (good ? 'good' : r.fit >= 0.4 ? 'warn' : 'bad') + '"></span>Takt getroffen ' + Math.round(r.fit * 100) + ' %' +
+      (!good ? ' · dem Takt folgen' : r.lag > 1.5 ? ' · etwas spät dran' : r.lag < -0.5 ? ' · etwas zu früh' : ' · im Takt');
+  }
+  function motionLive() {
+    var M = session.motion, el = document.getElementById('motion-info'), t = nowS();
+    if (t - M.lastLive < 2) return;
+    M.lastLive = t;
+    if (M.err) { el.textContent = M.err + ' – die Session läuft ohne Atem-Sensor.'; return; }
+    if (session.stage !== 'active' || !session.marks.length || t - session.marks[0].t0 < MOT_WARM) {
+      el.innerHTML = '<span class="qdot"></span>Atem-Sensor: ' + (M.t.length ? 'liest deinen Atem ein …' : 'wartet auf den Sensor …');
+      return;
+    }
+    el.innerHTML = motionText(breathFit(M.t, M.a, session.breathLog, t - MOT_WIN, t));
+  }
+  /** Am Ende: 30-s-Fenster (halb ueberlappend) ab MOT_WARM; Takt = Median, Tempo aus der ganzen Session. */
+  function motionResult(M, log, t0, end, soll) {
+    var ws = [], a;
+    for (a = t0 + MOT_WARM; a + MOT_WIN <= end + 0.01; a += MOT_WIN / 2) { var r = breathFit(M.t, M.a, log, a, a + MOT_WIN); if (r) ws.push(r); }
+    if (!ws.length && end - t0 >= 25) { var r1 = breathFit(M.t, M.a, log, t0 + 5, end); if (r1) ws.push(r1); }
+    var ok = ws.filter(function (r) { return r.fit != null; });
+    if (!ok.length) return { fehler: ws.some(function (r) { return r.moving; }) ? 'zu viel Bewegung' : ws.length ? 'keine Atembewegung erkannt' : 'zu kurz oder kein Sensorsignal' };
+    var whole = breathFit(M.t, M.a, log, t0 + Math.min(MOT_WARM, (end - t0) / 4), end);
+    return {
+      takt: Math.round(pMedian(ok.map(function (r) { return r.fit; })) * 100),
+      lag: Math.round(pMedian(ok.map(function (r) { return r.lag; })) * 10) / 10,
+      rate: whole && whole.rate != null ? whole.rate : Math.round(pMedian(ok.map(function (r) { return r.rate; })) * 10) / 10,
+      soll: Math.round(soll * 10) / 10,
+      sicher: Math.round(100 * ok.filter(function (r) { return r.fit >= MOT_GOOD; }).length / ok.length),
+      n: ok.length
+    };
+  }
+  function motionFinish(record) {
+    var M = session.motion; if (!M) return;
+    motionStop();
+    record.atem = M.err ? { fehler: M.err } : motionResult(M, session.breathLog, session.marks[0].t0, nowS(), 60 / cycleSec(session.phases));
+  }
+  function motionSummaryHtml(r) {
+    var a = r.atem; if (!a) return '';
+    if (a.fehler) return '<div class="card"><p class="subtitle" style="margin:0">Atem-Sensor: ' + a.fehler + '. Im Liegen das Handy flach auf den Bauch legen, knapp unter den Rippen, und ruhig liegen bleiben.</p></div>';
+    var lagTxt = a.lag > 1.5 ? 'Im Schnitt ' + fmt1(a.lag) + ' s hinter dem Takt – ruhig früher mitgehen.' : a.lag < -0.5 ? 'Du warst dem Takt etwas voraus.' : 'Zeitlich gut im Takt.';
+    return '<div class="card" style="text-align:center"><div class="setting-label">Atem-Sensor</div>' +
+      '<div style="font-size:1.4em;font-weight:800;color:var(--accent2)">Takt getroffen ' + a.takt + ' %</div>' +
+      '<p class="subtitle" style="margin:6px 0 0">Geatmet ' + fmt1(a.rate) + '/min (Takt ' + fmt1(a.soll) + '/min) · ' + a.sicher + ' % der Zeit sicher im Takt. ' + lagTxt + '</p></div>';
   }
 
   // ======================================================================
@@ -2500,7 +2640,7 @@
     var d = dayKeyToLocalDate(key);
     var lines = ['ATMUNG ' + key + ' (' + WEEKDAYS[d.getDay()] + ')'];
     if (bd) lines.push(hhmm(bd.at) + ' BOLT-Test: ' + bd.s + ' s (erster Atemdrang nach normalem Ausatmen)');
-    var parts = [], totalMin = 0, holds = [], cohs = [], resBest = null;
+    var parts = [], totalMin = 0, holds = [], cohs = [], resBest = null, takts = [];
     entries.forEach(function (e) {
       var s = e.s;
       if (e.kind === 'wh') {
@@ -2523,7 +2663,9 @@
         } else {
           var pu = s.pulse && s.pulse.amp != null && s.pulse.q >= MIN_Q ? s.pulse : null;
           lines.push(hhmm(s.startedAt) + ' ' + techniqueLabel(s.techniqueId) + (s.rate ? ' (' + fmt1(s.rate) + '/min)' : '') + ': ' + (s.rate ? s.completedRounds + ' Atemzüge' : runden(s.completedRounds)) +
-            (pu ? ', Puls-Schwankung ' + fmt1(pu.amp) + '/min' + (pu.coh != null ? ', Kohärenz ' + pu.coh + ' %' : '') : '') + ' | ' + m + ' min');
+            (pu ? ', Puls-Schwankung ' + fmt1(pu.amp) + '/min' + (pu.coh != null ? ', Kohärenz ' + pu.coh + ' %' : '') : '') +
+            (s.atem && s.atem.takt != null ? ', Atem-Sensor: Takt ' + s.atem.takt + ' %, geatmet ' + fmt1(s.atem.rate) + '/min' : '') + ' | ' + m + ' min');
+          if (s.atem && s.atem.takt != null) takts.push(s.atem.takt);
           parts.push(techniqueLabel(s.techniqueId) + ' ' + m + ' min');
           if (pu && pu.coh != null) cohs.push(pu.coh);
         }
@@ -2534,6 +2676,7 @@
     if (bd) json.bolt_s = bd.s;
     if (resBest) json.resonanz_bpm = resBest;
     if (cohs.length) json.atem_kohaerenz = Math.round(mean(cohs));
+    if (takts.length) json.atem_takt = Math.round(mean(takts));
     if (holds.length) {
       json.wimhof_hold_avg_s = Math.round(mean(holds) / 1000);
       json.wimhof_hold_max_s = Math.round(Math.max.apply(null, holds) / 1000);
@@ -2823,6 +2966,7 @@
     });
     document.getElementById('toggle-sound').checked = settings.soundOn;
     document.getElementById('toggle-vibration').checked = settings.vibrationOn;
+    document.getElementById('toggle-motion').checked = !!settings.breathSensor;
     document.getElementById('toggle-reminder').checked = settings.reminderOn;
     document.getElementById('reminder-time').value = settings.reminderTime;
     document.getElementById('reminder-time-row').style.display = settings.reminderOn ? 'flex' : 'none';
@@ -2836,6 +2980,10 @@
   });
   document.getElementById('toggle-vibration').addEventListener('change', function (e) {
     settings.vibrationOn = e.target.checked;
+    persistSettings();
+  });
+  document.getElementById('toggle-motion').addEventListener('change', function (e) {
+    settings.breathSensor = e.target.checked;
     persistSettings();
   });
   document.getElementById('toggle-reminder').addEventListener('change', function (e) {
@@ -2938,7 +3086,7 @@
       seconds: baseSeconds ? Object.assign({}, baseSeconds) : null
     };
     document.getElementById('summary-feedback-card').style.display = finder ? 'none' : '';
-    document.getElementById('summary-extra').innerHTML = heartSummaryHtml(record) + resonanceSummaryHtml(record);
+    document.getElementById('summary-extra').innerHTML = heartSummaryHtml(record) + motionSummaryHtml(record) + resonanceSummaryHtml(record);
     document.getElementById('summary-technique').textContent = finder && record.finder && record.finder.follow ? 'Resonanz-Nachmessung' : techniqueLabel(record.techniqueId);
     document.getElementById('summary-rounds').textContent = record.completedRounds + ' / ' + record.plannedRounds;
     document.getElementById('summary-duration').textContent = formatDurationLong((record.endedAt - record.startedAt) / 1000);
@@ -3082,6 +3230,20 @@
     T('Herz: Regelkreis pendelt sich bei 5,2 ein', Math.abs(rr - 5.2) < 0.25, rr);
     var hres = heartResult({ start: 6, log: [{ lag: 0.1 }, { lag: -0.2 }, { lag: 0.3 }] }, 5.5);
     T('Herz: Ergebnis eingependelt', hres.settled && hres.end === 5.5 && hres.n === 3 && !heartResult({ start: 6, log: [{ lag: 1 }] }, 6).settled);
+    // Atem-Sensor (2.8)
+    var lg = [], q, tq = 0; for (q = 0; q < 25; q++) { lg.push({ t: tq, key: 'inhale', dur: 4 }); lg.push({ t: tq + 4, key: 'exhale', dur: 6 }); tq += 10; }   // 6/min
+    var mk = function (fn) { var ts = [], ac = [], nz = function () { return (Math.random() - 0.5) * 0.04; }; for (var u = 0; u < 240 * 25; u++) { var t = u / 25, b = fn(t); ts.push(t); ac.push([0.3 + 0.04 * b + nz(), 0.5 - 0.3 * b + nz(), 9.7 + nz()]); } return { t: ts, a: ac }; };
+    var A1 = mk(function (t) { return breathVol(lg, t - 0.8); }), m1 = breathFit(A1.t, A1.a, lg, 40, 70);
+    T('Atem-Sensor: folgt dem Takt (0,8 s spaet)', m1 && m1.fit > 0.85 && Math.abs(m1.lag - 0.8) <= 0.41 && Math.abs(m1.rate - 6) <= 0.7, m1);
+    var A2 = mk(function (t) { return 0.5 + 0.5 * Math.sin(2 * Math.PI * t * 9 / 60); }), m2 = breathFit(A2.t, A2.a, lg, 40, 70);
+    T('Atem-Sensor: eigener Rhythmus faellt auf', m2 && m2.fit < 0.5 && Math.abs(m2.rate - 9) <= 1, m2);
+    var m3 = breathFit(mk(function () { return 0; }).t, mk(function () { return 0; }).a, lg, 40, 70);
+    T('Atem-Sensor: ohne Bewegung = keine Atembewegung', m3 && m3.still === true, m3);
+    var R1 = motionResult(A1, lg, 0, 240, 6);
+    T('Atem-Sensor: Gesamtergebnis', R1.takt >= 85 && R1.sicher === 100 && Math.abs(R1.rate - 6) <= 0.3 && R1.soll === 6 && R1.n >= 10, R1);
+    var svS2 = sessions; sessions = [{ techniqueId: 'coherent', startedAt: dayKeyToLocalDate('2026-12-03').getTime() + 19 * 3600e3, endedAt: dayKeyToLocalDate('2026-12-03').getTime() + 19.2 * 3600e3, completedRounds: 10, plannedRounds: 10, atem: R1 }];
+    var ex2 = dayExportText('2026-12-03'); sessions = svS2;
+    T('Atem-Sensor: Export mit Takt', ex2 && ex2.indexOf(', Atem-Sensor: Takt ' + R1.takt + ' %') > 0 && /"atem_takt":\d+/.test(ex2) && /\| \d+ min/.test(ex2), ex2);
     // Studie aus HealthLog (2.7)
     var hist = { '2026-12-04': { row: {} }, '2026-12-05': { row: {}, study: { name: 'Resonanzatmung abends (Breathe Well)', start: '2026-12-03', days: 4, plan: [true, false, false, true], auto: 'bw_res_abend' } } };
     var s1 = studyFromHistory(hist, '2026-12-04'), s2 = studyFromHistory(hist, '2026-12-06');
