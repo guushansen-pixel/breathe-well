@@ -301,6 +301,7 @@
   .badge-row.locked { color: var(--fg-dim); opacity: 0.6; }
 
   #screen-wh-cold { align-items: center; justify-content: center; text-align: center; }
+  .study-card { border-left: 4px solid var(--accent2); } .study-card.nein { border-left-color: #E5674F; }
   .bolt-big { padding: 34px 16px; font-size: 1.25em; }
   .cold-clock { font-size: 4em; font-weight: 800; font-variant-numeric: tabular-nums; margin: 20px 0; }
   .cold-best { color: var(--fg-dim); margin-bottom: 24px; }
@@ -314,6 +315,7 @@
     <h1>Breathe Well</h1>
     <p class="subtitle">Atemtechniken, offline &amp; privat</p>
     <div id="streak-badge-wrap"></div>
+    <div id="study-banner"></div>
 
     <div class="card technique-card" data-technique="wimhof">
       <span class="last-used-tag" style="display:none">Zuletzt</span>
@@ -2442,6 +2444,43 @@
   document.getElementById('btn-bolt').addEventListener('click', boltOpen);
   document.getElementById('btn-bolt-back').addEventListener('click', function () { boltStop(); goHome(); });
 
+  // ---------- Studie aus HealthLog (seit v2.7) ----------
+  // HealthLog 2.2 legt die laufende Studie in den Verlauf (Feld "study" am Tag der Veroeffentlichung).
+  // Ist es die Breathe-Well-Studie (auto bw_res_abend), zeigt die Startseite, ob heute ein Ja- oder
+  // Nein-Tag ist. Abgehakt wird in HealthLog automatisch aus dem ATMUNG-Export (ab 17 Uhr, >= 5 min).
+  function studyFromHistory(h, todayK) {
+    var best = null;
+    Object.keys(h || {}).sort().forEach(function (k) { var x = h[k]; if (x && x.study && x.study.auto === 'bw_res_abend') best = x.study; });
+    if (!best || !best.plan) return null;
+    var i = Math.round((dayKeyToLocalDate(todayK) - dayKeyToLocalDate(best.start)) / 864e5);
+    if (i < 0 || i >= best.days) return null;
+    return { name: best.name, ja: !!best.plan[i], tag: i + 1, von: best.days };
+  }
+  var studyNow = null;
+  function studyRefresh() {
+    if (!window.HealthOS || !window.HealthOS.history) return;
+    try {
+      var raw = window.HealthOS.history(dayKey(Date.now() - 14 * 864e5));
+      studyNow = raw ? studyFromHistory(JSON.parse(raw), dayKey(Date.now())) : null;
+    } catch (e) { studyNow = null; }
+  }
+  /** Zaehlt fuer die Studie: Resonanz/Coherent, Start ab 17 Uhr, mindestens 5 Minuten (wie HealthLog). */
+  function studyEveningDone(list, k) {
+    return list.some(function (x) { return dayKey(x.startedAt) === k && (x.techniqueId === 'resonance' || x.techniqueId === 'coherent') && new Date(x.startedAt).getHours() >= 17 && Math.round((x.endedAt - x.startedAt) / 60000) >= 5; });
+  }
+  function studyBanner() {
+    var el = document.getElementById('study-banner');
+    if (!studyNow) { el.innerHTML = ''; return; }
+    var done = studyEveningDone(sessions, dayKey(Date.now()));
+    el.innerHTML = '<div class="card study-card ' + (studyNow.ja ? 'ja' : 'nein') + '"><div class="setting-label">Studie aus HealthLog · Tag ' + studyNow.tag + ' von ' + studyNow.von + '</div>' +
+      '<div style="font-size:1.3em;font-weight:800;margin:4px 0">Heute: ' + (studyNow.ja ? 'JA' : 'NEIN') + '</div>' +
+      '<p class="subtitle" style="margin:0">' + (studyNow.ja
+        ? (done ? 'Erledigt ✓ – HealthLog hakt den Tag ab.' : 'Heute ab 17 Uhr mindestens 5 Minuten „Mein Resonanz-Tempo“ (oder Coherent).')
+        : (done ? 'Heute ist ein Nein-Tag – die Abend-Sitzung zählt als „nicht geklappt“.' : 'Heute Abend bitte keine Resonanz- oder Coherent-Atmung. Morgens und andere Techniken sind frei.')) + '</p></div>';
+  }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && state.screen === 'home') { studyRefresh(); studyBanner(); } });
+  studyRefresh();
+
   // ---------- Text-Export fuer den Health-OS-Chat ----------
   // Format passend zum Skill health-os-debrief (Abschnitt "Atmung:
   // Breathe-Well-App"): Kopfzeile ATMUNG + Datum, eine Zeile je Session,
@@ -2617,6 +2656,7 @@
 
   // ---------- Home ----------
   function renderHome() {
+    studyBanner();
     var cur = currentStreak();
     var wrap = document.getElementById('streak-badge-wrap');
     wrap.innerHTML = cur > 0
@@ -3042,6 +3082,14 @@
     T('Herz: Regelkreis pendelt sich bei 5,2 ein', Math.abs(rr - 5.2) < 0.25, rr);
     var hres = heartResult({ start: 6, log: [{ lag: 0.1 }, { lag: -0.2 }, { lag: 0.3 }] }, 5.5);
     T('Herz: Ergebnis eingependelt', hres.settled && hres.end === 5.5 && hres.n === 3 && !heartResult({ start: 6, log: [{ lag: 1 }] }, 6).settled);
+    // Studie aus HealthLog (2.7)
+    var hist = { '2026-12-04': { row: {} }, '2026-12-05': { row: {}, study: { name: 'Resonanzatmung abends (Breathe Well)', start: '2026-12-03', days: 4, plan: [true, false, false, true], auto: 'bw_res_abend' } } };
+    var s1 = studyFromHistory(hist, '2026-12-04'), s2 = studyFromHistory(hist, '2026-12-06');
+    T('Studie: Ja/Nein-Tag aus HealthLog-Verlauf', s1 && s1.ja === false && s1.tag === 2 && s2 && s2.ja === true && s2.tag === 4 && studyFromHistory(hist, '2026-12-07') === null &&
+      studyFromHistory({ '2026-12-05': { study: { auto: null, start: '2026-12-03', days: 4, plan: [1, 1, 1, 1] } } }, '2026-12-04') === null, [s1, s2]);
+    var ev = dayKeyToLocalDate('2026-12-04').getTime() + 18.5 * 3600e3;
+    T('Studie: Abend-Sitzung zaehlt ab 17 Uhr und 5 Minuten', studyEveningDone([{ techniqueId: 'resonance', startedAt: ev, endedAt: ev + 6 * 60000 }], '2026-12-04') &&
+      !studyEveningDone([{ techniqueId: 'resonance', startedAt: ev - 10 * 3600e3, endedAt: ev - 9.8 * 3600e3 }], '2026-12-04') && !studyEveningDone([{ techniqueId: 'box', startedAt: ev, endedAt: ev + 6 * 60000 }], '2026-12-04'));
     // BOLT (2.6)
     var D = function (k, h) { return dayKeyToLocalDate(k).getTime() + h * 3600e3; };
     var bl = [{ at: D('2026-12-02', 9), s: 30 }, { at: D('2026-12-02', 7), s: 22 }, { at: D('2026-12-01', 7), s: 20 }];
