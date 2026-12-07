@@ -307,6 +307,88 @@
   .bolt-big { padding: 34px 16px; font-size: 1.25em; }
   .cold-clock { font-size: 4em; font-weight: 800; font-variant-numeric: tabular-nums; margin: 20px 0; }
   .cold-best { color: var(--fg-dim); margin-bottom: 24px; }
+  /* ====================================================================
+     Design 2026 (Pilot, seit v2.9) – Grundlage fuer ein gemeinsames Design aller Apps.
+     Ruhige Nacht-/Petrol-Farbwelt, weiche Flaechen statt Rahmen, klare Hierarchie.
+     Nur Tokens und Bausteine; die alten Regeln oben bleiben als Basis stehen.
+     ==================================================================== */
+  :root {
+    --bg: #0C1220; --bg2: #111A2C;
+    --fg: #E9EEF6; --fg-dim: #8E9BB3;
+    --accent: #48C2B3; --accent2: #86DDD2; --on-accent: #04211D;
+    --card-bg: #141D30; --card-bg-hover: #1A2540;
+    --border: #22304A; --danger: #F08A7A; --ok: #5BD19A; --warn: #F2C14E;
+    --shadow: 0 1px 0 rgba(255,255,255,0.03) inset, 0 6px 18px rgba(0,0,0,0.25);
+    --glow: radial-gradient(120% 60% at 15% -10%, rgba(72,194,179,0.18), transparent 60%), radial-gradient(90% 50% at 100% 0%, rgba(110,140,255,0.14), transparent 60%);
+    --r-lg: 20px; --r-md: 14px;
+  }
+  html[data-theme="light"] {
+    --bg: #F5F3EE; --bg2: #ECE8DF;
+    --fg: #17202E; --fg-dim: #5F6B7E;
+    --accent: #167468; --accent2: #0F6158; --on-accent: #FFFFFF;
+    --card-bg: #FFFFFF; --card-bg-hover: #F3F7F6;
+    --border: #E3DED3; --danger: #C4453A; --ok: #2E9C63; --warn: #B4791C;
+    --shadow: 0 1px 2px rgba(23,32,46,0.05), 0 6px 20px rgba(23,32,46,0.06);
+    --glow: radial-gradient(120% 60% at 15% -10%, rgba(22,116,104,0.12), transparent 60%), radial-gradient(90% 50% at 100% 0%, rgba(90,120,220,0.08), transparent 60%);
+  }
+  html, body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+  .screen:not(#screen-session):not(#screen-whsession) { background: var(--glow), var(--bg); }
+  h1 { font-size: 2em; font-weight: 800; letter-spacing: -0.03em; }
+  h2 { font-size: 1.45em; font-weight: 800; letter-spacing: -0.02em; }
+  h3 { color: var(--fg-dim); text-transform: uppercase; font-size: 0.78em; letter-spacing: 0.08em; }
+  .card { border: none; border-radius: var(--r-lg); box-shadow: var(--shadow); padding: 18px; }
+  button.primary { background: var(--accent); color: var(--on-accent); border-radius: 999px; font-weight: 750; letter-spacing: 0.01em; box-shadow: 0 6px 16px rgba(22,116,104,0.25); }
+  button.secondary { border-radius: 999px; }
+  button.icon-btn { border: none; border-radius: 999px; background: var(--bg2); }
+  .tab-btn { border: none; background: var(--bg2); border-radius: 999px; }
+  .tab-btn.active { color: var(--on-accent); background: var(--accent); }
+  .stepper button { border: none; background: var(--bg2); }
+  .switch .slider { background: var(--bg2); box-shadow: inset 0 0 0 1px var(--border); }
+  .switch .slider::before { background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.25); }
+  .switch input:checked + .slider { box-shadow: none; }
+  .confirm-box { border: none; border-radius: var(--r-lg); box-shadow: 0 20px 50px rgba(0,0,0,0.35); }
+  .history-item, .round-item, .lb-item { border: none; box-shadow: var(--shadow); border-radius: var(--r-md); }
+
+  /* Startseite */
+  .home-date { color: var(--accent2); font-weight: 650; font-size: 0.85em; margin: 0 0 2px; letter-spacing: 0.02em; }
+  #screen-home .subtitle { margin-bottom: 18px; }
+  #streak-badge-wrap { display: none; }
+  .hero { background: linear-gradient(135deg, rgba(72,194,179,0.16), rgba(110,140,255,0.10)), var(--card-bg); border-radius: 24px; padding: 18px; margin-bottom: 22px; box-shadow: var(--shadow); }
+  .hero-stats { display: flex; gap: 8px; margin-bottom: 16px; }
+  .hero-stats > div { flex: 1; text-align: center; }
+  .hero-stats b { display: block; font-size: 1.55em; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .hero-stats span { color: var(--fg-dim); font-size: 0.78em; }
+  .hero-go { display: flex; align-items: center; justify-content: center; gap: 10px; }
+  .hero-go .play { width: 0; height: 0; border-left: 11px solid currentColor; border-top: 7px solid transparent; border-bottom: 7px solid transparent; }
+  .hero-sub { text-align: center; color: var(--fg-dim); font-size: 0.82em; margin-top: 8px; }
+  .home-section { margin: 4px 2px 10px; }
+  .technique-card { cursor: pointer; transition: box-shadow 0.2s ease; }
+  .technique-card.last-used { border: none; box-shadow: var(--shadow), inset 3px 0 0 var(--accent); }
+  .last-used-tag { color: var(--on-accent); top: -8px; }
+  .technique-card .tc-head { padding-right: 24px; position: relative; }
+  .technique-card .tc-head::after { content: ""; position: absolute; right: 2px; top: 50%; width: 8px; height: 8px; border-right: 2px solid var(--fg-dim); border-bottom: 2px solid var(--fg-dim); transform: translateY(-70%) rotate(45deg); transition: transform 0.2s ease; }
+  .technique-card.open .tc-head::after { transform: translateY(-30%) rotate(-135deg); }
+  .technique-card:not(.open) > :not(.tc-head):not(.tc-desc):not(.last-used-tag) { display: none; }
+  .technique-card:not(.open) .tc-desc { margin-bottom: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .technique-card .tc-title { font-size: 1.08em; }
+  .technique-card .tc-duration { background: var(--bg2); padding: 3px 9px; border-radius: 999px; font-size: 0.78em; font-variant-numeric: tabular-nums; }
+  #screen-home .bottom-nav { position: sticky; bottom: calc(-20px - var(--sab)); z-index: 5; margin: 16px -20px calc(-20px - var(--sab)); padding: 12px 20px calc(12px + var(--sab)); background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+  #screen-home .bottom-nav button { background: var(--card-bg); box-shadow: var(--shadow); padding: 12px; font-weight: 600; }
+
+  /* Session: Farbverlaeufe und Lichthof um den Kreis */
+  #screen-session.stage-ready            { background: radial-gradient(110% 70% at 50% 35%, #1B3350, #0A111E); }
+  #screen-session.visual-grow            { background: radial-gradient(110% 70% at 50% 40%, #174A52, #0A1620); }
+  #screen-session.visual-hold-expanded   { background: radial-gradient(110% 70% at 50% 40%, #123A44, #08121A); }
+  #screen-session.visual-shrink          { background: radial-gradient(110% 70% at 50% 40%, #1F2F5C, #0A1020); }
+  #screen-session.visual-hold-contracted { background: radial-gradient(110% 70% at 50% 40%, #182648, #080D19); }
+  .pacer-wrap::before, .pacer-wrap::after { content: ""; position: absolute; border-radius: 50%; pointer-events: none; }
+  .pacer-wrap::before { inset: 0; border: 1px solid rgba(255,255,255,0.14); }
+  .pacer-wrap::after { inset: 46px; border: 1px dashed rgba(255,255,255,0.10); }
+  .pacer-circle { background: radial-gradient(circle at 35% 30%, #A8F0E4, #3DB5A6); box-shadow: 0 0 60px rgba(72,194,179,0.45); }
+  .pacer-circle.empty { background: radial-gradient(circle at 35% 30%, #C3D4FF, #6A8EE0); box-shadow: 0 0 50px rgba(106,142,224,0.40); }
+  .pacer-label, .pacer-count { color: #06201D; }
+  .session-top button { border-radius: 999px; background: rgba(255,255,255,0.10); }
+  .ready-count { font-weight: 300; font-size: 6em; letter-spacing: -0.04em; }
 </style>
 </head>
 <body>
@@ -314,10 +396,13 @@
 
   <!-- Home -->
   <div id="screen-home" class="screen active">
+    <p class="home-date" id="home-date"></p>
     <h1>Breathe Well</h1>
     <p class="subtitle">Atemtechniken, offline &amp; privat</p>
     <div id="streak-badge-wrap"></div>
+    <div id="home-hero"></div>
     <div id="study-banner"></div>
+    <h3 class="home-section">Alle Übungen</h3>
 
     <div class="card technique-card" data-technique="wimhof">
       <span class="last-used-tag" style="display:none">Zuletzt</span>
@@ -2843,7 +2928,49 @@
       card.classList.toggle('last-used', isLast);
       card.querySelector('.last-used-tag').style.display = isLast ? '' : 'none';
     });
+    renderHero();
   }
+
+  // ---------- Startseite: Heute-Karte und zuklappbare Uebungen (Design-Pilot, seit v2.9) ----------
+  var MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+  var WEEKDAYS_LONG = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
+  /** Zahlen fuer die Heute-Karte (rein): Serie, Minuten heute, letzter BOLT-Tageswert. */
+  function heroStats(k) {
+    var min = 0;
+    sessions.forEach(function (x) { if (dayKey(x.endedAt) === k) min += (x.endedAt - x.startedAt) / 60000; });
+    whSessions.forEach(function (x) { if (dayKey(x.endedAt) === k) min += whDurationMs(x) / 60000; });
+    var bd = boltDaily(bolts), lb = bd[bd.length - 1];
+    return { streak: currentStreak(), min: Math.round(min), bolt: lb ? lb.s : null, boltToday: !!lb && lb.day === k };
+  }
+  function heroTechnique() {
+    var id = settings.lastTechniqueId;
+    if (!id || id === 'resonanceFinder' || !document.querySelector('.technique-card[data-technique="' + id + '"]')) id = 'resonance';
+    return id;
+  }
+  function renderHero() {
+    var d = new Date(), k = dayKey(Date.now()), st = heroStats(k), id = heroTechnique();
+    document.getElementById('home-date').textContent = WEEKDAYS_LONG[d.getDay()] + ', ' + d.getDate() + '. ' + MONTHS[d.getMonth()];
+    var card = document.querySelector('.technique-card[data-technique="' + id + '"]');
+    var title = card.querySelector('.tc-title').textContent, dur = card.querySelector('.tc-duration').textContent;
+    document.getElementById('home-hero').innerHTML = '<div class="hero"><div class="hero-stats">' +
+      '<div><b>' + st.streak + '</b><span>' + (st.streak === 1 ? 'Tag' : 'Tage') + ' in Folge</span></div>' +
+      '<div><b>' + st.min + '</b><span>Min. heute</span></div>' +
+      '<div><b>' + (st.bolt != null ? st.bolt + ' s' : '–') + '</b><span>BOLT' + (st.bolt != null && !st.boltToday ? ' (zuletzt)' : '') + '</span></div></div>' +
+      '<button class="primary hero-go" id="hero-go"><span class="play"></span>' + title + '</button>' +
+      '<div class="hero-sub">' + (dur ? dur + ' · ' : '') + (settings.lastTechniqueId && id === settings.lastTechniqueId ? 'zuletzt geübt' : 'Vorschlag') + '</div></div>';
+    document.getElementById('hero-go').onclick = function () {
+      var b = card.querySelector('[data-start], #btn-wh-start, #btn-bolt, #btn-open-custom');
+      if (b) b.click();
+    };
+  }
+  // Karte antippen = auf- oder zuklappen (immer nur eine offen); Knoepfe und Schalter darin bleiben normal.
+  document.getElementById('screen-home').addEventListener('click', function (e) {
+    var card = e.target.closest('.technique-card');
+    if (!card || e.target.closest('button, input, label, .stepper, a')) return;
+    var open = !card.classList.contains('open');
+    document.querySelectorAll('.technique-card.open').forEach(function (c) { c.classList.remove('open'); });
+    card.classList.toggle('open', open);
+  });
 
   function customSummaryText() {
     var p = settings.customPattern, parts = [];
@@ -3230,6 +3357,12 @@
     T('Herz: Regelkreis pendelt sich bei 5,2 ein', Math.abs(rr - 5.2) < 0.25, rr);
     var hres = heartResult({ start: 6, log: [{ lag: 0.1 }, { lag: -0.2 }, { lag: 0.3 }] }, 5.5);
     T('Herz: Ergebnis eingependelt', hres.settled && hres.end === 5.5 && hres.n === 3 && !heartResult({ start: 6, log: [{ lag: 1 }] }, 6).settled);
+    // Heute-Karte (2.9)
+    var svA = sessions, svW2 = whSessions, svB2 = bolts, nowK = dayKey(Date.now());
+    sessions = [{ techniqueId: 'box', startedAt: Date.now() - 7 * 60000, endedAt: Date.now() - 60000 }]; whSessions = []; bolts = [{ at: Date.now() - 864e5 * 2, s: 23 }];
+    var hs = heroStats(nowK);
+    T('Heute-Karte: Minuten, BOLT zuletzt', hs.min === 6 && hs.bolt === 23 && hs.boltToday === false && hs.streak === 1, hs);
+    sessions = svA; whSessions = svW2; bolts = svB2;
     // Atem-Sensor (2.8)
     var lg = [], q, tq = 0; for (q = 0; q < 25; q++) { lg.push({ t: tq, key: 'inhale', dur: 4 }); lg.push({ t: tq + 4, key: 'exhale', dur: 6 }); tq += 10; }   // 6/min
     var mk = function (fn) { var ts = [], ac = [], nz = function () { return (Math.random() - 0.5) * 0.04; }; for (var u = 0; u < 240 * 25; u++) { var t = u / 25, b = fn(t); ts.push(t); ac.push([0.3 + 0.04 * b + nz(), 0.5 - 0.3 * b + nz(), 9.7 + nz()]); } return { t: ts, a: ac }; };
