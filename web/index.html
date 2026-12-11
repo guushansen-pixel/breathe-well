@@ -305,6 +305,14 @@
   #screen-wh-cold { align-items: center; justify-content: center; text-align: center; }
   .study-card { border-left: 4px solid var(--accent2); } .study-card.nein { border-left-color: #E5674F; }
   .bolt-big { padding: 34px 16px; font-size: 1.25em; }
+  #apn-main .cold-clock { text-align: center; }
+  .apn-phase { text-align: center; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; margin: 0; }
+  .apn-phase.hold { color: var(--accent2); }
+  .apn-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; margin: 6px 0 12px; }
+  .apn-table td, .apn-table th { padding: 4px 6px; text-align: center; border-bottom: 1px solid rgba(127,127,127,.15); }
+  .apn-table tr.now td { font-weight: 800; color: var(--accent2); }
+  .apn-table tr.fail td { opacity: .5; text-decoration: line-through; }
+  .apn-pick { display: flex; gap: 8px; margin-bottom: 10px; } .apn-pick button { flex: 1; }
   .cold-clock { font-size: 4em; font-weight: 800; font-variant-numeric: tabular-nums; margin: 20px 0; }
   .cold-best { color: var(--fg-dim); margin-bottom: 24px; }
   /* ====================================================================
@@ -456,6 +464,16 @@
       </div>
       <div class="tc-desc" id="tc-desc-bolt"></div>
       <button class="primary" id="btn-bolt">Messen</button>
+    </div>
+
+    <div class="card technique-card" data-technique="apnea">
+      <span class="last-used-tag" style="display:none">Zuletzt</span>
+      <div class="tc-head">
+        <div class="tc-title">Apnoe-Training</div>
+        <div class="tc-duration" id="tc-apn-last"></div>
+      </div>
+      <div class="tc-desc" id="tc-desc-apn"></div>
+      <button class="primary" id="btn-apn">Öffnen</button>
     </div>
 
     <div class="card technique-card" data-technique="box">
@@ -1057,6 +1075,15 @@
     <button class="secondary" id="btn-bolt-back">Zurück</button>
   </div>
 
+  <!-- Apnoe-Training (seit v2.10) -->
+  <div id="screen-apn" class="screen">
+    <h2>Apnoe-Training</h2>
+    <div class="card" id="apn-main"></div>
+    <div id="apn-hist"></div>
+    <div style="flex:1"></div>
+    <button class="secondary" id="btn-apn-back">Zurück</button>
+  </div>
+
   <!-- Import aus Ice Breath -->
   <div id="screen-import" class="screen">
     <h2>Ice-Breath-Daten übernehmen</h2>
@@ -1372,6 +1399,7 @@
     // Zurueck-Knopf stoppen, damit auch die Bestzeit gespeichert wird.
     if (state.screen === 'wh-cold' && cold.running) toggleCold();
     if (state.screen === 'bolt') boltStop();
+    if (state.screen === 'apn') apnAbort();
     showScreen('home', { pushHistory: false });
     renderHome();
   });
@@ -2669,6 +2697,129 @@
   document.getElementById('btn-bolt').addEventListener('click', boltOpen);
   document.getElementById('btn-bolt-back').addEventListener('click', function () { boltStop(); goHome(); });
 
+  // ---------- Apnoe-Training (seit v2.10) ----------
+  // Atem-Anhalte-Tabellen wie im Freitauchen, an Land: CO2-Tabelle (Halt fest bei 50 % des eigenen
+  // Bestwerts, Pausen werden kuerzer: 2:00 -> 0:15) gewoehnt an steigendes CO2; O2-Tabelle (Pause fest
+  // 2:00, Halt steigt von 40 % auf 80 %) an laengere Halte. Bestwert = langer, entspannter Halt nach
+  // ruhigem Atmen (kein Hyperventilieren). Nur im Sitzen oder Liegen, nie im/am Wasser, nie allein im Wasser.
+  var APN_K = 'breathewell.apnea.v1', APN_ROUNDS = 8, APN_MIN_MAX = 20;
+  var apn = loadJSON(APN_K, { max: [], runs: [], ok: false });
+  function persistApn() { saveJSON(APN_K, apn); healthOsPush(); }
+  /** Plan (rein): [{rest, hold}] je Runde in Sekunden; maxS = eigener Bestwert. */
+  function apnTable(kind, maxS) {
+    var r = [], i, n = APN_ROUNDS, r5 = function (x) { return Math.max(10, Math.round(x / 5) * 5); };
+    if (kind === 'co2') { var h = Math.min(180, r5(maxS * 0.5)); for (i = 0; i < n; i++) r.push({ rest: Math.max(15, 120 - 15 * i), hold: h }); }
+    else for (i = 0; i < n; i++) r.push({ rest: 120, hold: Math.min(240, r5(maxS * (0.4 + 0.4 * i / (n - 1)))) });
+    return r;
+  }
+  /** Aktueller Bestwert: der hoechste der letzten 30 Tage (rein). */
+  function apnBest(list, now) { var b = 0; list.forEach(function (m) { if (now - m.at < 30 * 864e5 && m.s > b) b = m.s; }); return b; }
+  function apnDur(tab) { return tab.reduce(function (a, x) { return a + x.rest + x.hold; }, 0); }
+  function apnKindLabel(k) { return k === 'co2' ? 'CO₂-Tabelle' : 'O₂-Tabelle'; }
+  function apnHome() {
+    var b = apnBest(apn.max, Date.now()), last = apn.runs[apn.runs.length - 1];
+    document.getElementById('tc-apn-last').textContent = b ? 'Bestwert ' + formatClockMs(b * 1000) : '≈ 16 min';
+    document.getElementById('tc-desc-apn').textContent = !b
+      ? 'Atem-Anhalte-Tabellen (CO₂ und O₂) wie beim Freitauchen, an Land. Erst einmal den Bestwert messen, danach richten sich die Tabellen danach.'
+      : last ? 'Zuletzt ' + apnKindLabel(last.kind) + ' am ' + dayKey(last.at).slice(8, 10) + '.' + dayKey(last.at).slice(5, 7) + '.: ' + last.rounds.filter(function (x) { return x.ok; }).length + '/' + last.rounds.length + ' Runden gehalten.'
+      : 'Bestwert gemessen – jetzt eine CO₂- oder O₂-Tabelle.';
+  }
+  var apnSt = { step: 'menu', timer: 0 };
+  function apnStop() { clearInterval(apnSt.timer); apnSt.timer = 0; }
+  function apnOpen() { apnStop(); apnSt = { step: apn.ok ? 'menu' : 'safety', timer: 0 }; apnRender(); showScreen('apn'); }
+  function apnAbort() { if (apnSt.step === 'run') apnFinish(true); apnStop(); }
+  function apnTableHtml(tab, cur, rounds) {
+    return '<table class="apn-table"><tr><th>Runde</th><th>Atmen</th><th>Halten</th></tr>' + tab.map(function (x, i) {
+      var cls = cur === i ? 'now' : rounds && rounds[i] && !rounds[i].ok ? 'fail' : '';
+      return '<tr class="' + cls + '"><td>' + (i + 1) + (rounds && rounds[i] ? (rounds[i].ok ? ' ✓' : ' ✗') : '') + '</td><td>' + formatClockMs(x.rest * 1000) + '</td><td>' + formatClockMs(x.hold * 1000) + '</td></tr>';
+    }).join('') + '</table>';
+  }
+  function apnRender() {
+    var m = document.getElementById('apn-main'), st = apnSt.step, h = '', b = apnBest(apn.max, Date.now());
+    if (st === 'safety') h = '<div class="setting-label">Bevor du anfängst</div><ul class="disclaimer-list"><li><strong>Nur im Sitzen oder Liegen, nie im oder am Wasser</strong>, nie beim Autofahren – lange Atem-Halte können zur Ohnmacht führen.</li>' +
+      '<li>Vor dem Halten ruhig atmen, <strong>nicht hyperventilieren</strong> (anders als bei Wim Hof).</li><li>Zwerchfell-Zucken gegen Ende sind normal. Schwindel, Kribbeln oder Sternchen: sofort atmen und für heute aufhören.</li>' +
+      '<li>Höchstens eine Tabelle am Tag, nicht direkt nach dem Essen. Bei Herz-, Lungen- oder Blutdruckproblemen, Epilepsie oder in der Schwangerschaft vorher ärztlich abklären.</li></ul>' +
+      '<button class="primary" data-apn="okSafe">Verstanden</button>';
+    else if (st === 'menu') {
+      h = '<div class="setting-label">Dein Bestwert (30 Tage)</div><div class="cold-clock" style="margin:6px 0 10px">' + (b ? formatClockMs(b * 1000) : '–') + '</div>';
+      if (b) {
+        var kind = apnSt.kind || 'co2', tab = apnTable(kind, b);
+        h += '<div class="apn-pick"><button class="' + (kind === 'co2' ? 'primary' : 'secondary') + '" data-apn="kind" data-k="co2">CO₂-Tabelle</button><button class="' + (kind === 'o2' ? 'primary' : 'secondary') + '" data-apn="kind" data-k="o2">O₂-Tabelle</button></div>' +
+          '<p class="subtitle" style="margin:0 0 6px">' + (kind === 'co2' ? 'Halt immer gleich (die Hälfte deines Bestwerts), die Pausen werden kürzer. Trainiert, mit dem Atemdrang ruhig zu bleiben.' : 'Pause immer 2 Minuten, der Halt wird länger (40 → 80 % deines Bestwerts). Trainiert längere Halte.') + ' Etwa ' + Math.round(apnDur(tab) / 60) + ' Minuten.</p>' +
+          apnTableHtml(tab, -1) + '<button class="primary" data-apn="start">' + apnKindLabel(kind) + ' starten</button><div style="height:8px"></div>';
+      }
+      h += '<button class="' + (b ? 'secondary' : 'primary') + '" data-apn="maxIntro">' + (b ? 'Bestwert neu messen' : 'Bestwert messen') + '</button>';
+    }
+    else if (st === 'maxIntro') h = '<ul class="disclaimer-list" style="margin-top:0"><li>Zwei Minuten ruhig und langsam atmen, nicht tief pumpen.</li><li>Dann einmal tief (nicht maximal) einatmen, Mund und Nase zu, entspannen.</li><li>Halten, solange es ruhig geht – Zucken ist normal. Atmen, bevor es kämpferisch wird.</li></ul>' +
+      '<button class="primary" data-apn="maxCalm">Start: 2 Minuten ruhig atmen</button><div style="height:8px"></div><button class="secondary" data-apn="maxReady">Direkt messen</button>';
+    else if (st === 'maxCalm') h = '<p class="apn-phase">Ruhig atmen</p><div class="cold-clock" id="apn-clock">2:00</div><button class="secondary" data-apn="maxReady">Jetzt messen</button>';
+    else if (st === 'maxReady') h = '<p style="text-align:center;margin-top:0">Tief einatmen, Luft anhalten –<br>dann tippen.</p><button class="primary bolt-big" data-apn="maxRun">Luft angehalten – Start</button>';
+    else if (st === 'maxRun') h = '<p class="apn-phase hold">Halten</p><div class="cold-clock" id="apn-clock">0:00</div><button class="primary bolt-big" data-apn="maxStop">Atmen – Stopp</button>';
+    else if (st === 'maxDone') h = apnSt.s == null ? '<p style="text-align:center;margin-top:0">Unter ' + APN_MIN_MAX + ' Sekunden – nicht gespeichert.</p><button class="primary" data-apn="maxReady">Noch einmal</button><div style="height:8px"></div><button class="secondary" data-apn="menu">Zur Übersicht</button>'
+      : '<div class="setting-label" style="text-align:center">Gehalten</div><div class="cold-clock" style="color:var(--accent2)">' + formatClockMs(apnSt.s * 1000) + '</div><p class="subtitle" style="text-align:center;margin:0 0 10px">Heute keine Tabelle mehr nach einem Maximalversuch – ab morgen richten sich die Tabellen danach.</p>' +
+        '<button class="primary" data-apn="menu">Fertig</button><div style="height:8px"></div><button class="secondary" data-apn="maxUndo">Verwerfen</button>';
+    else if (st === 'run') {
+      var R = apnSt.run, x = R.tab[R.i], hold = R.ph === 'hold';
+      h = '<p class="apn-phase' + (hold ? ' hold' : '') + '" id="apn-ph">' + (hold ? 'Halten' : 'Atmen') + ' · Runde ' + (R.i + 1) + '/' + R.tab.length + '</p><div class="cold-clock" id="apn-clock">' + formatClockMs((hold ? x.hold : x.rest) * 1000) + '</div>' +
+        (hold ? '<button class="primary bolt-big" data-apn="fail">Muss atmen</button>' : '<p class="subtitle" style="text-align:center;margin:0 0 10px">Ruhig atmen. Bei 0 tief (nicht maximal) einatmen und halten.</p>') +
+        apnTableHtml(R.tab, R.i, R.rounds) + '<button class="secondary" data-apn="end">Beenden</button>';
+    }
+    else if (st === 'done') {
+      var D = apnSt.last, okN = D.rounds.filter(function (r) { return r.ok; }).length;
+      h = '<div class="setting-label" style="text-align:center">' + apnKindLabel(D.kind) + '</div><div class="cold-clock" style="color:var(--accent2)">' + okN + '/' + D.rounds.length + '</div><p class="subtitle" style="text-align:center;margin:0 0 10px">' +
+        (okN === APN_ROUNDS ? 'Alle Runden gehalten. Fühlt es sich mehrmals leicht an, den Bestwert neu messen – dann wird die Tabelle härter.' : D.rounds.length < APN_ROUNDS ? 'Vorzeitig beendet.' : 'Runden mit ✗ waren zu lang – kein Problem, beim nächsten Mal ruhiger in den Halt gehen.') + '</p>' +
+        apnTableHtml(D.tab, -1, D.rounds) + '<button class="primary" data-apn="menu">Fertig</button>';
+    }
+    m.innerHTML = h;
+    var hist = apn.runs.slice(-6).reverse();
+    document.getElementById('apn-hist').innerHTML = (st === 'menu' || st === 'done') && (hist.length || apn.max.length) ? '<div class="card"><div class="setting-label">Verlauf</div>' +
+      hist.map(function (r) { return '<div class="subtitle" style="margin:4px 0">' + dayKey(r.at).slice(8, 10) + '.' + dayKey(r.at).slice(5, 7) + '. ' + apnKindLabel(r.kind) + ': ' + r.rounds.filter(function (q) { return q.ok; }).length + '/' + r.rounds.length + ' Runden</div>'; }).join('') +
+      (apn.max.length ? '<div class="subtitle" style="margin:8px 0 0">Bestwerte: ' + apn.max.slice(-5).map(function (q) { return formatClockMs(q.s * 1000); }).join(' · ') + '</div>' : '') + '</div>' : '';
+  }
+  function apnTick() {
+    var R = apnSt.run, x = R.tab[R.i], len = (R.ph === 'hold' ? x.hold : x.rest), left = Math.ceil(len - (Date.now() - R.t0) * FAST / 1000), c = document.getElementById('apn-clock');
+    if (c) c.textContent = formatClockMs(Math.max(0, left) * 1000);
+    if (left !== R.lastLeft) { R.lastLeft = left; if (left > 0 && left <= 3) { tone(880, 880, 0.08, 'sine', 0.3); vibrate([25]); } if (R.ph === 'rest' && left === 10) tone(520, 520, 0.12, 'sine', 0.3); }
+    if (left > 0) return;
+    if (R.ph === 'rest') { R.ph = 'hold'; R.t0 = Date.now(); cueHoldStart(); vibrate(VIB.holdStart); }
+    else apnNext(true);
+    apnRender();
+  }
+  function apnNext(ok) {
+    var R = apnSt.run; R.rounds.push({ ok: ok, held: Math.round((Date.now() - R.t0) * FAST / 1000) });
+    if (R.i + 1 >= R.tab.length) return apnFinish(false);
+    R.i++; R.ph = 'rest'; R.t0 = Date.now(); R.lastLeft = null; cueExhale(); vibrate(VIB.exhale);
+  }
+  function apnFinish(aborted) {
+    var R = apnSt.run; apnStop();
+    if (R.rounds.length) { var rec = { at: R.start, end: Date.now(), kind: R.kind, tab: R.tab, rounds: R.rounds }; apn.runs.push(rec); persistApn(); apnSt.last = rec; apnSt.step = 'done'; }
+    else apnSt.step = 'menu';
+    if (!aborted) { cueSessionDone(); vibrate(VIB.sessionDone); }
+  }
+  function apnGo(step, el) {
+    if (step === 'okSafe') { apn.ok = true; persistApn(); step = 'menu'; }
+    if (step === 'kind') { apnSt.kind = el.getAttribute('data-k'); step = 'menu'; }
+    if (step === 'fail') { apnNext(false); apnRender(); return; }
+    if (step === 'end') { apnFinish(true); apnRender(); return; }
+    apnStop(); apnSt.step = step;
+    if (step === 'start') {
+      var kind = apnSt.kind || 'co2';
+      apnSt.step = 'run'; apnSt.run = { kind: kind, tab: apnTable(kind, apnBest(apn.max, Date.now())), i: 0, ph: 'rest', t0: Date.now(), start: Date.now(), rounds: [], lastLeft: null };
+      requestWakeLock(); apnSt.timer = setInterval(apnTick, 200);
+    }
+    if (step === 'maxCalm') { apnSt.end = Date.now() + 120000 / FAST; apnSt.timer = setInterval(function () { var r = Math.ceil((apnSt.end - Date.now()) * FAST / 1000), c = document.getElementById('apn-clock'); if (c) c.textContent = formatClockMs(Math.max(0, r) * 1000); if (r <= 0) { vibrate(VIB.sessionDone); apnGo('maxReady'); } }, 250); }
+    if (step === 'maxRun') { apnSt.t0 = Date.now(); vibrate([40]); apnSt.timer = setInterval(function () { var c = document.getElementById('apn-clock'); if (c) c.textContent = formatClockMs((Date.now() - apnSt.t0) * FAST); }, 200); }
+    if (step === 'maxStop') {
+      var s = Math.round((Date.now() - apnSt.t0) * FAST / 1000); apnSt.step = 'maxDone'; apnSt.s = s >= APN_MIN_MAX ? s : null;
+      if (apnSt.s != null) { apnSt.rec = { at: Date.now(), s: s }; apn.max.push(apnSt.rec); persistApn(); }
+    }
+    if (step === 'maxUndo') { apn.max = apn.max.filter(function (q) { return q !== apnSt.rec; }); persistApn(); apnSt.step = 'menu'; }
+    apnRender();
+  }
+  document.getElementById('screen-apn').addEventListener('click', function (e) { var b = e.target.closest('[data-apn]'); if (b) apnGo(b.getAttribute('data-apn'), b); });
+  document.getElementById('btn-apn').addEventListener('click', apnOpen);
+  document.getElementById('btn-apn-back').addEventListener('click', function () { apnAbort(); goHome(); });
+
   // ---------- Studie aus HealthLog (seit v2.7) ----------
   // HealthLog 2.2 legt die laufende Studie in den Verlauf (Feld "study" am Tag der Veroeffentlichung).
   // Ist es die Breathe-Well-Studie (auto bw_res_abend), zeigt die Startseite, ob heute ein Ja- oder
@@ -2719,16 +2870,24 @@
     var entries = [];
     sessions.forEach(function (s) { if (dayKey(s.endedAt) === key) entries.push({ kind: 'tech', s: s }); });
     whSessions.forEach(function (s) { if (dayKey(s.endedAt) === key) entries.push({ kind: 'wh', s: s }); });
+    apn.runs.forEach(function (s) { if (dayKey(s.end) === key) entries.push({ kind: 'apn', s: { startedAt: s.at, endedAt: s.end, r: s } }); });
     var bd = boltDaily(bolts).filter(function (x) { return x.day === key; })[0];
-    if (!entries.length && !bd) return null;
+    var amx = apn.max.filter(function (q) { return dayKey(q.at) === key; }), am = amx.length ? Math.max.apply(null, amx.map(function (q) { return q.s; })) : 0;
+    if (!entries.length && !bd && !am) return null;
     entries.sort(function (a, b) { return a.s.startedAt - b.s.startedAt; });
     var d = dayKeyToLocalDate(key);
     var lines = ['ATMUNG ' + key + ' (' + WEEKDAYS[d.getDay()] + ')'];
     if (bd) lines.push(hhmm(bd.at) + ' BOLT-Test: ' + bd.s + ' s (erster Atemdrang nach normalem Ausatmen)');
+    if (am) lines.push(hhmm(amx[amx.length - 1].at) + ' Apnoe-Bestwert: ' + formatClockMs(am * 1000) + ' (Atem-Halt nach ruhigem Atmen)');
     var parts = [], totalMin = 0, holds = [], cohs = [], resBest = null, takts = [];
     entries.forEach(function (e) {
       var s = e.s;
-      if (e.kind === 'wh') {
+      if (e.kind === 'apn') {
+        var ar = e.s.r, aok = ar.rounds.filter(function (q) { return q.ok; }).length, amin = minutesOf(ar.end - ar.at);
+        lines.push(hhmm(ar.at) + ' Apnoe ' + apnKindLabel(ar.kind) + ': ' + aok + '/' + ar.rounds.length + ' Runden gehalten, Halt ' + (ar.kind === 'co2' ? formatClockMs(ar.tab[0].hold * 1000) : formatClockMs(ar.tab[0].hold * 1000) + '→' + formatClockMs(ar.tab[ar.tab.length - 1].hold * 1000)) + ' | ' + amin + ' min');
+        parts.push('Apnoe ' + apnKindLabel(ar.kind) + ' ' + aok + '/' + ar.rounds.length);
+        totalMin += amin;
+      } else if (e.kind === 'wh') {
         var min = minutesOf(whDurationMs(s));
         var rh = s.rounds.map(function (r) { return r.retentionMs; });
         holds = holds.concat(rh);
@@ -2759,6 +2918,7 @@
     });
     var json = entries.length ? { datum: key, atmung_ok: true, atmung: parts.join('; '), atmung_min: totalMin } : { datum: key };
     if (bd) json.bolt_s = bd.s;
+    if (am) json.apnoe_max_s = am;
     if (resBest) json.resonanz_bpm = resBest;
     if (cohs.length) json.atem_kohaerenz = Math.round(mean(cohs));
     if (takts.length) json.atem_takt = Math.round(mean(takts));
@@ -2780,7 +2940,7 @@
   }
   function healthOsToday() {
     var k = dayKey(Date.now());
-    var any = sessions.some(function (s) { return dayKey(s.endedAt) === k; }) || whSessions.some(function (s) { return dayKey(s.endedAt) === k; }) || bolts.some(function (b) { return dayKey(b.at) === k; });
+    var any = sessions.some(function (s) { return dayKey(s.endedAt) === k; }) || whSessions.some(function (s) { return dayKey(s.endedAt) === k; }) || bolts.some(function (b) { return dayKey(b.at) === k; }) || apn.runs.some(function (r) { return dayKey(r.end) === k; }) || apn.max.some(function (q) { return dayKey(q.at) === k; });
     return any ? dayExportText(k) : '';
   }
   setTimeout(healthOsPush, 3000);   // auch beim Start: was heute schon da ist
@@ -2914,6 +3074,7 @@
       (lastP ? ' Zuletzt: Puls-Schwankung ' + fmt1(lastP.amp) + '/min' + (lastP.coh != null ? ', Kohärenz ' + lastP.coh + ' %' : '') + '.' : '');
 
     boltHome();
+    apnHome();
     document.getElementById('wh-home-summary').textContent =
       whSettings.roundCount + ' Runden × ' + whSettings.breathsPerRound + ' Atemzüge';
     document.getElementById('tc-duration-wimhof').textContent = '≈ ' + formatClock(whEstimateSec());
@@ -3399,6 +3560,16 @@
     var ex = dayExportText('2026-12-03'), js = ex && JSON.parse(ex.split('ATMUNG-JSON-START\n')[1].split('\nATMUNG-JSON-ENDE')[0]);
     T('BOLT: Export ohne Session nur mit bolt_s', ex && ex.indexOf('BOLT-Test: 24 s') > 0 && js.bolt_s === 24 && js.atmung_ok === undefined && dayExportText('2026-12-04') === null, ex);
     bolts = svB; sessions = svS; whSessions = svW;
+    // Apnoe (2.10)
+    var c2 = apnTable('co2', 150), o2 = apnTable('o2', 150);
+    T('Apnoe: CO2-Tabelle Halt fest, Pausen 2:00 bis 0:15', c2.length === 8 && c2.every(function (x) { return x.hold === 75; }) && c2[0].rest === 120 && c2[7].rest === 15, c2);
+    T('Apnoe: O2-Tabelle Pause fest, Halt 40 bis 80 %', o2.every(function (x) { return x.rest === 120; }) && o2[0].hold === 60 && o2[7].hold === 120 && o2[3].hold > o2[2].hold, o2);
+    T('Apnoe: Bestwert der letzten 30 Tage', apnBest([{ at: D('2026-11-01', 7), s: 200 }, { at: D('2026-12-02', 7), s: 140 }, { at: D('2026-12-03', 7), s: 150 }], D('2026-12-05', 7)) === 150);
+    var svA = apn; apn = { ok: true, max: [{ at: D('2026-12-08', 7), s: 150 }], runs: [{ at: D('2026-12-08', 8), end: D('2026-12-08', 8.27), kind: 'co2', tab: c2, rounds: [1, 1, 1, 1, 1, 1, 0, 1].map(function (o) { return { ok: !!o }; }) }] };
+    bolts = []; sessions = []; whSessions = [];
+    var ea = dayExportText('2026-12-08'), ja = ea && JSON.parse(ea.split('ATMUNG-JSON-START\n')[1].split('\nATMUNG-JSON-ENDE')[0]);
+    T('Apnoe: Export mit Runden und Bestwert', ea && ea.indexOf('Apnoe-Bestwert: 2:30') > 0 && ea.indexOf('Apnoe CO₂-Tabelle: 7/8 Runden gehalten, Halt 1:15 | 16 min') > 0 && ja.apnoe_max_s === 150 && ja.atmung_min === 16 && ja.atmung_ok === true, ea);
+    apn = svA; bolts = svB; sessions = svS; whSessions = svW;
     console.log('Resonanz-Selbsttest: ' + ok + ' OK, ' + fail + ' Fehler');
     return { ok: ok, fail: fail };
   };
