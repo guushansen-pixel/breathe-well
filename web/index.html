@@ -403,6 +403,27 @@
   #screen-session.paused .paused-note { display: block; }
   .safety-card ul { margin: 6px 0 10px; padding-left: 20px; }
   .safety-card li { margin-bottom: 4px; }
+  /* Ruhemodus (2.12): schwarzer Schleier ueber der Session, Tippen zeigt kurz alles */
+  .quiet-veil { display: none; position: absolute; inset: 0; background: #000; z-index: 20; color: rgba(255,255,255,0.28); text-align: center; font-size: 0.95em; }
+  .quiet-veil span { position: absolute; left: 0; right: 0; bottom: calc(40px + var(--sab)); transition: opacity 1.5s; }
+  .quiet-veil.faded span { opacity: 0; }
+  #screen-session.quiet .quiet-veil { display: block; }
+  #screen-session.quiet.peek .quiet-veil, #screen-session.quiet.paused .quiet-veil { display: none; }
+  /* Programme (2.13) */
+  .prog-dots { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0 10px; }
+  .prog-dots i { width: 10px; height: 10px; border-radius: 50%; background: currentColor; opacity: 0.15; }
+  .prog-dots i.done { background: var(--accent2); opacity: 1; }
+  .prog-dots i.today { outline: 2px solid var(--accent2); outline-offset: 1px; }
+  .prog-item { border-top: 1px solid rgba(127,127,127,0.18); padding-top: 10px; margin-top: 10px; }
+  .prog-item p { margin: 4px 0 8px; }
+  /* Check-in (2.14) */
+  #screen-session.stage-checkin #view-checkin { display: flex; }
+  #screen-session.stage-checkin { background: radial-gradient(110% 70% at 50% 35%, #1B3350, #0A111E); }
+  .scale-row { display: flex; gap: 6px; justify-content: center; margin: 14px 0 6px; }
+  .scale-row button { width: 48px; height: 48px; border-radius: 50%; font-size: 1.1em; padding: 0; }
+  #view-checkin .scale-row button { background: rgba(255,255,255,0.12); color: #fff; border: none; }
+  .scale-ends { display: flex; justify-content: space-between; max-width: 280px; margin: 0 auto; font-size: 0.8em; opacity: 0.7; }
+  .scale-row button.picked { background: var(--accent2) !important; color: var(--on-accent, #fff) !important; }
 </style>
 </head>
 <body>
@@ -416,6 +437,7 @@
     <div id="streak-badge-wrap"></div>
     <div id="home-hero"></div>
     <div id="home-safety"></div>
+    <div id="home-program"></div>
     <div id="study-banner"></div>
     <h3 class="home-section">Alle Übungen</h3>
 
@@ -780,6 +802,18 @@
         <span>Vibration bei Phasenwechsel</span>
         <label class="switch"><input type="checkbox" id="toggle-vibration"><span class="slider"></span></label>
       </div>
+      <div class="toggle-row">
+        <span>Sekunden-Ticks<br><small class="subtitle" style="margin:0">leises Ticken jede Sekunde, gut mit geschlossenen Augen</small></span>
+        <label class="switch"><input type="checkbox" id="toggle-ticks"><span class="slider"></span></label>
+      </div>
+      <div class="toggle-row">
+        <span>Check-in vorher und nachher<br><small class="subtitle" style="margin:0">Anspannung 1–5, zeigt im Verlauf, was dir hilft</small></span>
+        <label class="switch"><input type="checkbox" id="toggle-checkin"><span class="slider"></span></label>
+      </div>
+      <div class="toggle-row">
+        <span>Ruhemodus als Standard<br><small class="subtitle" style="margin:0">Session startet mit schwarzem Bildschirm (umschaltbar mit ☾)</small></span>
+        <label class="switch"><input type="checkbox" id="toggle-quiet"><span class="slider"></span></label>
+      </div>
     </div>
 
     <div class="card">
@@ -832,6 +866,7 @@
     <div class="session-top">
       <button id="btn-cancel-session">✕ Abbrechen</button>
       <button id="btn-pause-session">Pause</button>
+      <button id="btn-quiet-session">☾ Ruhe</button>
       <span class="round-indicator" id="round-indicator"></span>
     </div>
 
@@ -841,6 +876,13 @@
       <div class="phase-hint" id="ready-hint">Setz dich bequem hin und mach es dir gemütlich.</div>
     </div>
 
+    <div id="view-checkin" class="session-view">
+      <div class="phase-title">Wie angespannt bist du gerade?</div>
+      <div class="scale-row" id="checkin-pre"></div>
+      <div class="scale-ends" style="width:280px"><span>1 ganz ruhig</span><span>5 sehr angespannt</span></div>
+      <button class="secondary" id="btn-checkin-skip" style="margin-top:22px;background:transparent;color:rgba(255,255,255,0.7);border:none">Überspringen</button>
+    </div>
+    <div class="quiet-veil" id="quiet-veil"><span>Ruhemodus &ndash; Ton und Vibration führen. Tippen zeigt den Kreis.</span></div>
     <div class="paused-note">Pausiert &ndash; weiter mit &bdquo;Weiter&ldquo;</div>
     <div id="view-active" class="session-view">
       <div class="pacer-wrap">
@@ -873,6 +915,12 @@
     <div class="card" style="text-align:center">
       <div class="setting-label" style="margin-bottom:2px">Gesamtdauer</div>
       <div style="font-size:1.3em; font-weight:700" id="summary-duration"></div>
+    </div>
+    <div class="card" style="text-align:center" id="summary-checkin-card">
+      <div class="setting-label" style="margin-bottom:4px">Und jetzt? Anspannung</div>
+      <div class="subtitle" style="margin:0" id="summary-checkin-pre"></div>
+      <div class="scale-row" id="checkin-post"></div>
+      <p class="subtitle" id="checkin-result" style="margin:4px 0 0"></p>
     </div>
     <div id="summary-extra"></div>
     <div class="card" style="text-align:center" id="summary-feedback-card">
@@ -1125,6 +1173,8 @@
       <div id="hist-breakdown"></div>
     </div>
 
+    <div id="hist-insights"></div>
+
     <h3>Letzte Sessions</h3>
     <div class="history-list" id="history-list"></div>
 
@@ -1302,6 +1352,7 @@
   function cueInhale() { tone(330, 440, 0.3, 'sine', 0.45); }
   function cueExhale() { tone(440, 300, 0.35, 'sine', 0.4); }
   function cueHoldStart() { tone(220, 180, 0.6, 'sine', 0.45); }
+  function cueTick() { tone(880, 880, 0.04, 'sine', 0.12); }
   function cueSessionDone() { tone(660, 220, 0.9, 'sine', 0.55); }
   function audioForPhase(phase) {
     if (phase.key === 'inhale' || phase.key === 'inhale2') cueInhale();
@@ -1578,6 +1629,10 @@
       _lastReadyShown: null, _lastCountShown: null
     };
     document.getElementById('btn-pause-session').style.display = opts.stages ? 'none' : '';
+    // Ruhemodus nicht mit Kamera-Puls: dort muss man die Signal-Anzeige sehen.
+    session.quiet = !!settings.quietMode && !opts.pulse && !opts.stages;
+    session.peekUntil = 0;
+    document.getElementById('btn-quiet-session').style.display = (opts.pulse || opts.stages) ? 'none' : '';
     sessionPauseUi();
     audioInit();
     requestWakeLock();
@@ -1590,13 +1645,17 @@
       : session.motion ? 'Hinlegen und das Handy mit dem Display nach oben auf den Bauch legen, knapp unter den Rippen.'
       : 'Setz dich bequem hin und mach es dir gemütlich.';
     document.getElementById('pulse-info').textContent = 'Kamera startet …';
-    sessionClass('stage-ready');
+    // Check-in (2.14): vor dem Countdown, nicht im Finder. Die Zeit beginnt erst nach der Antwort.
+    if (settings.checkinOn !== false && !opts.stages) { session.stage = 'checkin'; sessionClass('stage-checkin'); }
+    else sessionClass('stage-ready');
+    quietApply(true);
     renderRoundIndicator();
     showScreen('session');
   }
 
   function sessionClass(cls) {
-    document.getElementById('screen-session').className = 'screen active ' + cls + (session && session.pulse ? ' with-pulse' : '') + (session && session.motion ? ' with-motion' : '');
+    document.getElementById('screen-session').className = 'screen active ' + cls + (session && session.pulse ? ' with-pulse' : '') + (session && session.motion ? ' with-motion' : '') +
+      (session && session.quiet ? ' quiet' : '') + (session && session.peekUntil > Date.now() ? ' peek' : '') + (session && session.pausedAt ? ' paused' : '');
   }
   function renderRoundIndicator() {
     document.getElementById('round-indicator').textContent = session.stages
@@ -1661,6 +1720,8 @@
 
     var remaining = Math.max(1, Math.ceil((totalMs - elapsed) / 1000));
     if (remaining !== session._lastCountShown) {
+      // Sekunden-Tick (2.12): nicht in der ersten Sekunde einer Phase, die hat schon ihren Phasenton.
+      if (settings.ticksOn && session._lastCountShown != null) cueTick();
       session._lastCountShown = remaining;
       document.getElementById('pacer-count').textContent = String(remaining);
     }
@@ -1705,6 +1766,8 @@
     };
     if (session.rate) record.rate = session.rate;
     if (session.pausedMs > 0) record.pausedMs = session.pausedMs;
+    if (session.pre) record.checkin = { pre: session.pre };
+    if (session.program) record.program = session.program;
     if (session.stages) record.plannedRounds = record.completedRounds = session.stages.length;
     if (session.pulse) pulseFinish(record);
     if (session.motion) motionFinish(record);
@@ -1757,6 +1820,168 @@
     document.getElementById('btn-pause-session').textContent = p ? '▶ Weiter' : 'Pause';
     document.getElementById('screen-session').classList.toggle('paused', p);
   }
+  // ---------- Ruhemodus (2.12) ----------
+  // Schwarzer Schleier statt Kreis: fuer geschlossene Augen und Liegen (OLED zeigt Schwarz praktisch aus).
+  // Der Bildschirm bleibt dabei an (FLAG_KEEP_SCREEN_ON); sperrt man ihn, pausiert die Session wie in 2.11,
+  // weil die WebView im Hintergrund keine verlaessliche Zeit hat. Tippen zeigt den Kreis 4 Sekunden.
+  var peekTimer = 0;
+  function quietToggle() {
+    if (!session) return;
+    session.quiet = !session.quiet;
+    settings.quietMode = session.quiet; persistSettings();
+    quietApply(true);
+  }
+  function quietApply(showHint) {
+    var scr = document.getElementById('screen-session'), veil = document.getElementById('quiet-veil');
+    scr.classList.toggle('quiet', !!(session && session.quiet));
+    document.getElementById('btn-quiet-session').textContent = session && session.quiet ? '☀ Kreis' : '☾ Ruhe';
+    if (showHint) { veil.classList.remove('faded'); setTimeout(function () { veil.classList.add('faded'); }, 3000); }
+    if (session && session.quiet && !settings.soundOn && !settings.vibrationOn) veil.querySelector('span').textContent = 'Ton und Vibration sind aus – im Ruhemodus führt dich dann nichts. Tippen zeigt den Kreis.';
+    else veil.querySelector('span').innerHTML = 'Ruhemodus &ndash; Ton und Vibration führen. Tippen zeigt den Kreis.';
+  }
+  function quietPeek() {
+    if (!session) return;
+    session.peekUntil = Date.now() + 4000;
+    document.getElementById('screen-session').classList.add('peek');
+    clearTimeout(peekTimer);
+    peekTimer = setTimeout(function () { document.getElementById('screen-session').classList.remove('peek'); }, 4000);
+  }
+
+  // ---------- Check-in vorher/nachher (2.14) ----------
+  // Anspannung 1-5 vor dem Countdown und auf der Zusammenfassung; record.checkin = {pre, post}.
+  // Weil Techniken im Mittel aehnlich wirken (Placebo-Studien), zaehlt die eigene Erfahrung:
+  // checkinStats zeigt je Technik, wie stark die Anspannung im Schnitt sinkt.
+  function scaleButtons(el, picked, onPick) {
+    el.innerHTML = [1, 2, 3, 4, 5].map(function (n) { return '<button class="secondary' + (n === picked ? ' picked' : '') + '" data-n="' + n + '">' + n + '</button>'; }).join('');
+    el.querySelectorAll('button').forEach(function (b) { b.onclick = function () { onPick(+b.getAttribute('data-n')); }; });
+  }
+  function checkinDone(pre) {
+    if (!session || session.stage !== 'checkin') return;
+    session.pre = pre || null;
+    session.stage = 'ready';
+    session.startedAt = session.phaseStartEpoch = Date.now();
+    sessionClass('stage-ready');
+  }
+  scaleButtons(document.getElementById('checkin-pre'), 0, checkinDone);
+  document.getElementById('btn-checkin-skip').addEventListener('click', function () { checkinDone(null); });
+  function checkinStats(list, now, days) {
+    var by = {}, from = now - (days || 60) * 864e5;
+    list.forEach(function (s) {
+      if (!s.checkin || !s.checkin.pre || !s.checkin.post || s.endedAt < from) return;
+      var b = by[s.techniqueId] || (by[s.techniqueId] = { n: 0, sum: 0 });
+      b.n++; b.sum += s.checkin.pre - s.checkin.post;
+    });
+    return Object.keys(by).filter(function (id) { return by[id].n >= 3; })
+      .map(function (id) { return { id: id, n: by[id].n, drop: by[id].sum / by[id].n }; })
+      .sort(function (a, b) { return b.drop - a.drop; });
+  }
+
+  // ---------- Programme (2.13) ----------
+  // Mehrere Wochen taeglich nach Studienprotokoll. Kein eigenes Datenmodell: settings.program = {id, start}
+  // und der Fortschritt kommt aus dem Verlauf (ein Tag zaehlt, wenn die Technik des Tages mit mindestens
+  // 80 % der Minuten gemacht wurde). Verpasste Tage setzen nicht zurueck.
+  var START7 = ['coherent', 'extendedExhale', 'physiologicalSigh', 'box', 'bhramari', 'alternateNostril', 'resonance'];
+  var PROGRAMS = {
+    sigh28: { label: '28 Tage zyklisches Seufzen', days: 28,
+      desc: 'Jeden Tag 5 Minuten Physiological Sigh. Protokoll aus Balban et al. 2023 (Stanford): nach einem Monat bessere Stimmung und ruhigere Atmung in Ruhe.',
+      step: function () { return { tech: 'physiologicalSigh', min: 5 }; } },
+    res28: { label: '4 Wochen Resonanz-Training', days: 28,
+      desc: 'Täglich in deinem Resonanz-Tempo: Woche 1–2 10 Minuten, Woche 3–4 15 Minuten. Angelehnt an HRV-Biofeedback-Studien (Lehrer 2020): mehr Herzratenvariabilität, weniger Stress nach einigen Wochen.',
+      step: function (d) { return { tech: 'resonance', min: d < 14 ? 10 : 15 }; } },
+    start7: { label: 'Einstieg: 7 Tage, 7 Techniken', days: 7,
+      desc: 'Jeden Tag eine andere langsame Technik, je 5 Minuten. Mit dem Check-in siehst du danach, was dir am meisten hilft.',
+      step: function (d) { return { tech: START7[d % 7], min: 5 }; } }
+  };
+  function daysBetween(k0, k1) { return Math.round((dayKeyToLocalDate(k1) - dayKeyToLocalDate(k0)) / 864e5); }
+  function programRounds(st) {
+    var t = resolveTechnique(st.tech);
+    return Math.max(1, Math.round(st.min * 60 / cycleSec(t.phases)));
+  }
+  function programProgress(pg, list, todayKey) {
+    var P = PROGRAMS[pg.id], out = [];
+    for (var d = 0; d < P.days; d++) {
+      var st = P.step(d), key = dayKey(dayKeyToLocalDate(pg.start).getTime() + (d + 0.5) * 864e5);
+      var done = list.some(function (s) { return dayKey(s.endedAt) === key && s.techniqueId === st.tech && sessionDurMs(s) >= st.min * 60000 * 0.8; });
+      out.push({ day: d, key: key, tech: st.tech, min: st.min, done: done });
+    }
+    var today = daysBetween(pg.start, todayKey);
+    return { days: out, today: today, done: out.filter(function (x) { return x.done; }).length, over: today >= P.days };
+  }
+  function startProgramStep() {
+    var pg = settings.program; if (!pg || !PROGRAMS[pg.id]) return;
+    var d = daysBetween(pg.start, dayKey(Date.now())), st = PROGRAMS[pg.id].step(d), tech = resolveTechnique(st.tech);
+    tech.rounds = programRounds(st);
+    var heart = st.tech === 'resonance' && !!settings.resonanceHeart;
+    startSession(tech, { pulse: heart || (st.tech === 'resonance' && settings.resonancePulse), heart: heart });
+    session.program = pg.id;
+  }
+  function renderProgram() {
+    var el = document.getElementById('home-program'), pg = settings.program, k = dayKey(Date.now());
+    if (pg && PROGRAMS[pg.id]) {
+      var P = PROGRAMS[pg.id], pr = programProgress(pg, sessions, k), cur = pr.days[pr.today];
+      var dots = '<div class="prog-dots">' + pr.days.map(function (x) { return '<i class="' + (x.done ? 'done' : '') + (x.day === pr.today ? ' today' : '') + '"></i>'; }).join('') + '</div>';
+      el.innerHTML = '<div class="card"><div class="setting-label">Programm</div><div class="tc-title">' + P.label + '</div>' + dots +
+        (pr.over ? '<p style="margin:0 0 10px">Geschafft: ' + pr.done + ' von ' + P.days + ' Tagen. Im Verlauf siehst du, wie sich deine Anspannung entwickelt hat.</p><button class="secondary" id="btn-prog-end">Programm abschließen</button>'
+          : '<p style="margin:0 0 10px">Tag ' + (pr.today + 1) + ' von ' + P.days + ' · ' + pr.done + ' erledigt.<br>Heute: <strong>' + techniqueLabel(cur.tech) + '</strong>, ' + cur.min + ' Minuten' + (cur.done ? ' ✓' : '') + '</p>' +
+            (cur.done ? '' : '<button class="primary" id="btn-prog-go">Heute starten</button><div style="height:8px"></div>') +
+            '<button class="icon-btn" id="btn-prog-end">Programm beenden</button>') + '</div>';
+      var go = document.getElementById('btn-prog-go'); if (go) go.onclick = startProgramStep;
+      document.getElementById('btn-prog-end').onclick = function () {
+        var fin = function () { settings.program = null; persistSettings(); renderHome(); };
+        if (pr.over) fin(); else confirmDialog('Programm beenden? Deine Sessions bleiben im Verlauf.', fin);
+      };
+    } else {
+      el.innerHTML = '<div class="card technique-card" data-technique="programs"><div class="tc-head"><div class="tc-title">Programme</div><div class="tc-duration">7–28 Tage</div></div>' +
+        '<div class="tc-desc">Täglich üben nach Studienprotokoll. Die Wirkung zeigte sich in Studien erst nach Wochen regelmäßigen Übens.</div>' +
+        Object.keys(PROGRAMS).map(function (id) { var P = PROGRAMS[id]; return '<div class="prog-item"><strong>' + P.label + '</strong><p class="subtitle">' + P.desc + '</p><button class="secondary" data-prog="' + id + '">Starten</button></div>'; }).join('') + '</div>';
+      el.querySelectorAll('[data-prog]').forEach(function (b) { b.onclick = function () { settings.program = { id: b.getAttribute('data-prog'), start: dayKey(Date.now()) }; persistSettings(); renderHome(); }; });
+    }
+  }
+
+  // ---------- Kohaerenz-Trend (2.15) ----------
+  // Tageswert = Mittel der Kohaerenz aus Resonanz-Sessions mit gutem Puls-Signal.
+  function cohDaily(list) {
+    var by = {};
+    list.forEach(function (s) {
+      if (s.techniqueId !== 'resonance' || !s.pulse || s.pulse.coh == null || !(s.pulse.q >= MIN_Q)) return;
+      var k = dayKey(s.endedAt); (by[k] = by[k] || []).push(s.pulse.coh);
+    });
+    return Object.keys(by).sort().map(function (k) { return { day: k, s: Math.round(mean(by[k])) }; });
+  }
+  function cohTrend(daily, todayKey) {
+    var a = [], b = [];
+    daily.forEach(function (x) { var g = daysBetween(x.day, todayKey); if (g >= 0 && g < 7) a.push(x.s); else if (g >= 7 && g < 14) b.push(x.s); });
+    return { now: a.length ? Math.round(mean(a)) : null, before: b.length ? Math.round(mean(b)) : null, n: a.length };
+  }
+  function trendChart(d, lo, hi, grid, unit) {
+    d = d.slice(-30); if (d.length < 2) return '';
+    var W = 320, H = 130, P = 28;
+    var X = function (i) { return P + i * (W - P - 8) / (d.length - 1); }, Y = function (v) { return 8 + (hi - v) * (H - 30) / (hi - lo); };
+    var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto;display:block">';
+    grid.forEach(function (g) { s += '<line x1="' + P + '" x2="' + (W - 4) + '" y1="' + Y(g) + '" y2="' + Y(g) + '" stroke="currentColor" stroke-opacity=".12"/><text x="2" y="' + (Y(g) + 4) + '" font-size="10" fill="currentColor" fill-opacity=".55">' + g + unit + '</text>'; });
+    s += '<polyline fill="none" stroke="var(--accent2)" stroke-width="2.5" stroke-linejoin="round" points="' + d.map(function (x, i) { return X(i).toFixed(1) + ',' + Y(x.s).toFixed(1); }).join(' ') + '"/>';
+    d.forEach(function (x, i) { s += '<circle cx="' + X(i).toFixed(1) + '" cy="' + Y(x.s).toFixed(1) + '" r="3" fill="var(--accent2)"/>'; });
+    var lab = function (k) { return k.slice(8, 10) + '.' + k.slice(5, 7) + '.'; };
+    s += '<text x="' + P + '" y="' + (H - 4) + '" font-size="10" fill="currentColor" fill-opacity=".55">' + lab(d[0].day) + '</text><text x="' + (W - 4) + '" y="' + (H - 4) + '" font-size="10" text-anchor="end" fill="currentColor" fill-opacity=".55">' + lab(d[d.length - 1].day) + '</text>';
+    return s + '</svg>';
+  }
+  function renderInsights() {
+    var h = '', k = dayKey(Date.now());
+    var cd = cohDaily(sessions), ct = cohTrend(cd, k);
+    if (cd.length) {
+      h += '<div class="card"><div class="setting-label">Kohärenz beim Resonanz-Atmen</div>' +
+        '<p style="margin:4px 0 8px">' + (ct.now != null ? 'Ø 7 Tage <strong>' + ct.now + ' %</strong>' + (ct.before != null ? ' (vorher ' + ct.before + ' %' + (ct.now > ct.before ? ' ↑' : ct.now < ct.before ? ' ↓' : '') + ')' : '') : 'Zuletzt ' + cd[cd.length - 1].s + ' %') +
+        '. Wie gleichmäßig dein Puls mit dem Atem schwingt; nur Sessions mit gutem Kamera-Signal.</p>' + trendChart(cd, 0, 100, [25, 50, 75], ' %') + '</div>';
+    }
+    var cs = checkinStats(sessions, Date.now(), 60);
+    if (cs.length) {
+      h += '<div class="card"><div class="setting-label">Was dir hilft (Check-in, 60 Tage)</div>' + cs.map(function (x) {
+        return '<div class="breakdown-row"><span>' + techniqueLabel(x.id) + ' <small class="subtitle">(' + x.n + '×)</small></span><span class="n">' + (Math.abs(x.drop) < 0.05 ? '±0' : (x.drop > 0 ? '−' : '+') + fmt1(Math.abs(x.drop))) + '</span></div>';
+      }).join('') + '<p class="subtitle" style="margin:8px 0 0">Durchschnittlich gesunkene Anspannung (Skala 1–5), ab 3 Check-ins je Technik.</p></div>';
+    }
+    document.getElementById('hist-insights').innerHTML = h;
+  }
+
   // Dauer einer Technik-Session ohne Pausen.
   function sessionDurMs(s) { return Math.max(0, s.endedAt - s.startedAt - (s.pausedMs || 0)); }
 
@@ -1764,7 +1989,7 @@
   function loop() {
     requestAnimationFrame(loop);
     if (state.screen === 'whsession' && wh) { whTick(); return; }
-    if (state.screen !== 'session' || !session || session.pausedAt) return;
+    if (state.screen !== 'session' || !session || session.pausedAt || session.stage === 'checkin') return;
     if (session.stage === 'ready') tickReady();
     else tickActive();
   }
@@ -2972,7 +3197,8 @@
           var pu = s.pulse && s.pulse.amp != null && s.pulse.q >= MIN_Q ? s.pulse : null;
           lines.push(hhmm(s.startedAt) + ' ' + techniqueLabel(s.techniqueId) + (s.rate ? ' (' + fmt1(s.rate) + '/min)' : '') + ': ' + (s.rate ? s.completedRounds + ' Atemzüge' : runden(s.completedRounds)) +
             (pu ? ', Puls-Schwankung ' + fmt1(pu.amp) + '/min' + (pu.coh != null ? ', Kohärenz ' + pu.coh + ' %' : '') : '') +
-            (s.atem && s.atem.takt != null ? ', Atem-Sensor: Takt ' + s.atem.takt + ' %, geatmet ' + fmt1(s.atem.rate) + '/min' : '') + ' | ' + m + ' min');
+            (s.atem && s.atem.takt != null ? ', Atem-Sensor: Takt ' + s.atem.takt + ' %, geatmet ' + fmt1(s.atem.rate) + '/min' : '') +
+            (s.checkin && s.checkin.pre && s.checkin.post ? ', Anspannung ' + s.checkin.pre + '→' + s.checkin.post : '') + ' | ' + m + ' min');
           if (s.atem && s.atem.takt != null) takts.push(s.atem.takt);
           parts.push(techniqueLabel(s.techniqueId) + ' ' + m + ' min');
           if (pu && pu.coh != null) cohs.push(pu.coh);
@@ -3124,6 +3350,7 @@
 
   function renderHome() {
     renderSafety();
+    renderProgram();
     studyBanner();
     var cur = currentStreak();
     var wrap = document.getElementById('streak-badge-wrap');
@@ -3167,7 +3394,7 @@
     document.querySelectorAll('.technique-card').forEach(function (card) {
       var isLast = settings.lastTechniqueId === card.getAttribute('data-technique');
       card.classList.toggle('last-used', isLast);
-      card.querySelector('.last-used-tag').style.display = isLast ? '' : 'none';
+      var tag = card.querySelector('.last-used-tag'); if (tag) tag.style.display = isLast ? '' : 'none';
     });
     renderHero();
   }
@@ -3341,6 +3568,9 @@
     });
     document.getElementById('toggle-sound').checked = settings.soundOn;
     document.getElementById('toggle-vibration').checked = settings.vibrationOn;
+    document.getElementById('toggle-ticks').checked = !!settings.ticksOn;
+    document.getElementById('toggle-quiet').checked = !!settings.quietMode;
+    document.getElementById('toggle-checkin').checked = settings.checkinOn !== false;
     document.getElementById('toggle-motion').checked = !!settings.breathSensor;
     document.getElementById('toggle-reminder').checked = settings.reminderOn;
     document.getElementById('reminder-time').value = settings.reminderTime;
@@ -3357,6 +3587,9 @@
     settings.vibrationOn = e.target.checked;
     persistSettings();
   });
+  document.getElementById('toggle-ticks').addEventListener('change', function (e) { settings.ticksOn = e.target.checked; persistSettings(); });
+  document.getElementById('toggle-quiet').addEventListener('change', function (e) { settings.quietMode = e.target.checked; persistSettings(); });
+  document.getElementById('toggle-checkin').addEventListener('change', function (e) { settings.checkinOn = e.target.checked; persistSettings(); });
   document.getElementById('toggle-motion').addEventListener('change', function (e) {
     settings.breathSensor = e.target.checked;
     persistSettings();
@@ -3466,6 +3699,19 @@
     document.getElementById('summary-rounds').textContent = record.completedRounds + ' / ' + record.plannedRounds;
     document.getElementById('summary-duration').textContent = formatDurationLong(sessionDurMs(record) / 1000);
     document.getElementById('feedback-result').textContent = '';
+    var ci = document.getElementById('summary-checkin-card');
+    ci.style.display = record.checkin && record.checkin.pre ? '' : 'none';
+    document.getElementById('checkin-result').textContent = '';
+    if (record.checkin && record.checkin.pre) {
+      document.getElementById('summary-checkin-pre').textContent = 'Vorher: ' + record.checkin.pre;
+      var pick = function (n) {
+        record.checkin.post = n; persistSessions();
+        scaleButtons(document.getElementById('checkin-post'), n, pick);
+        var d = record.checkin.pre - n;
+        document.getElementById('checkin-result').textContent = d > 0 ? 'Um ' + d + ' gesunken.' : d < 0 ? 'Um ' + (-d) + ' gestiegen.' : 'Gleich geblieben.';
+      };
+      scaleButtons(document.getElementById('checkin-post'), record.checkin.post || 0, pick);
+    }
   }
 
   // Herzgefuehrter Takt: wohin das Herz das Tempo gezogen hat, auf Wunsch uebernehmen.
@@ -3511,6 +3757,7 @@
 
   // ---------- History ----------
   function renderHistory() {
+    renderInsights();
     document.getElementById('hist-current-streak').textContent = currentStreak() + ' Tage';
     document.getElementById('hist-longest-streak').textContent = 'Bestwert: ' + longestStreak() + ' Tage';
 
@@ -3557,6 +3804,8 @@
   document.getElementById('btn-settings-back').addEventListener('click', goHome);
   document.getElementById('btn-history-back').addEventListener('click', goHome);
   document.getElementById('btn-cancel-session').addEventListener('click', cancelSession);
+  document.getElementById('btn-quiet-session').addEventListener('click', quietToggle);
+  document.getElementById('quiet-veil').addEventListener('click', quietPeek);
   document.getElementById('btn-pause-session').addEventListener('click', function () {
     if (!session) return;
     if (session.pausedAt) sessionResume(); else sessionPause();
@@ -3680,6 +3929,18 @@
     });
     T('Voreinstellung: beruhigende Techniken etwa 5 Minuten', five);
     T('Sitali heisst nicht mehr Kuehlatmung', techniqueLabel('sitali') === 'Sitali');
+    // 2.13-2.15: Programme, Check-in, Kohaerenz
+    T('Programm: 5 min Seufzen = 33 Runden', programRounds({ tech: 'physiologicalSigh', min: 5 }) === 33);
+    var pk = '2026-12-01', pt = function (k, min, id) { var t = dayKeyToLocalDate(k).getTime() + 8 * 3600e3; return { techniqueId: id || 'physiologicalSigh', startedAt: t, endedAt: t + min * 60000 }; };
+    var pp = programProgress({ id: 'sigh28', start: pk }, [pt('2026-12-01', 5), pt('2026-12-02', 3), pt('2026-12-03', 5, 'box'), pt('2026-12-05', 4.5)], '2026-12-06');
+    T('Programm: Fortschritt aus dem Verlauf (4 min reicht, 3 min nicht, falsche Technik nicht)', pp.done === 2 && pp.today === 5 && pp.days[0].done && !pp.days[1].done && !pp.days[2].done && pp.days[4].done && !pp.over, pp.done);
+    T('Programm: Einstieg wechselt die Technik', PROGRAMS.start7.step(0).tech === 'coherent' && PROGRAMS.start7.step(6).tech === 'resonance' && PROGRAMS.res28.step(20).min === 15);
+    var now0 = Date.now(), ck = function (id, pre, post) { return { techniqueId: id, startedAt: now0 - 6e5, endedAt: now0, checkin: { pre: pre, post: post } }; };
+    var cst = checkinStats([ck('box', 4, 2), ck('box', 3, 2), ck('box', 4, 3), ck('coherent', 4, 1), ck('coherent', 4, 1), ck('bellows', 2, 3), ck('bellows', 2, 3), ck('bellows', 2, 3)], now0, 60);
+    T('Check-in: Auswertung ab 3 je Technik, sortiert', cst.length === 2 && cst[0].id === 'box' && Math.abs(cst[0].drop - 4 / 3) < 1e-9 && cst[1].drop === -1, cst);
+    var cdl = cohDaily([{ techniqueId: 'resonance', endedAt: D('2026-12-10', 8), pulse: { coh: 60, q: 0.9 } }, { techniqueId: 'resonance', endedAt: D('2026-12-10', 20), pulse: { coh: 80, q: 0.9 } }, { techniqueId: 'resonance', endedAt: D('2026-12-02', 8), pulse: { coh: 40, q: 0.9 } }, { techniqueId: 'resonance', endedAt: D('2026-12-11', 8), pulse: { coh: 99, q: 0.3 } }]);
+    var ctr = cohTrend(cdl, '2026-12-12');
+    T('Kohaerenz: Tageswert, schlechtes Signal zaehlt nicht, Trend 7 gegen 7', cdl.length === 2 && cdl[1].s === 70 && ctr.now === 70 && ctr.before === 40, cdl);
     console.log('Resonanz-Selbsttest: ' + ok + ' OK, ' + fail + ' Fehler');
     return { ok: ok, fail: fail };
   };
