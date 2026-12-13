@@ -397,6 +397,12 @@
   .pacer-label, .pacer-count { color: #06201D; }
   .session-top button { border-radius: 999px; background: rgba(255,255,255,0.10); }
   .ready-count { font-weight: 300; font-size: 6em; letter-spacing: -0.04em; }
+  /* Pause (2.11) */
+  .paused-note { display: none; position: absolute; left: 0; right: 0; bottom: calc(48px + var(--sab)); text-align: center; color: rgba(255,255,255,0.9); font-size: 1.05em; }
+  #screen-session.paused .session-view, #screen-session.paused .pulse-panel { opacity: 0.3; }
+  #screen-session.paused .paused-note { display: block; }
+  .safety-card ul { margin: 6px 0 10px; padding-left: 20px; }
+  .safety-card li { margin-bottom: 4px; }
 </style>
 </head>
 <body>
@@ -409,6 +415,7 @@
     <p class="subtitle">Atemtechniken, offline &amp; privat</p>
     <div id="streak-badge-wrap"></div>
     <div id="home-hero"></div>
+    <div id="home-safety"></div>
     <div id="study-banner"></div>
     <h3 class="home-section">Alle Übungen</h3>
 
@@ -486,9 +493,9 @@
       <div class="tc-rounds-row">
         <span class="tc-rounds-label">Runden</span>
         <div class="stepper compact">
-          <button data-round-step="box" data-dir="-1">&minus;</button>
+          <button data-round-step="box" data-dir="-2">&minus;</button>
           <span class="value" id="tc-rounds-box">6</span>
-          <button data-round-step="box" data-dir="1">+</button>
+          <button data-round-step="box" data-dir="2">+</button>
         </div>
       </div>
       <button class="primary" data-start="box">Starten</button>
@@ -500,7 +507,7 @@
         <div class="tc-title">4-7-8 Atmung</div>
         <div class="tc-duration" id="tc-duration-fourSevenEight"></div>
       </div>
-      <div class="tc-desc">Löst Anspannung, hilft beim Einschlafen. Einatmen durch die Nase, ausatmen hörbar durch den Mund.</div>
+      <div class="tc-desc">Langes Halten und noch längeres Ausatmen bremsen den Puls. Zum Einstieg 4 Runden, wird der Halt zu lang, lieber Box oder Coherent. Einatmen durch die Nase, ausatmen hörbar durch den Mund.</div>
       <div class="tc-rounds-row">
         <span class="tc-rounds-label">Runden</span>
         <div class="stepper compact">
@@ -518,13 +525,13 @@
         <div class="tc-title">Coherent Breathing</div>
         <div class="tc-duration" id="tc-duration-coherent"></div>
       </div>
-      <div class="tc-desc">Gleichmäßiger Rhythmus für Ruhe &amp; Fokus. Ein- und ausatmen durch die Nase.</div>
+      <div class="tc-desc">5,5 Atemzüge pro Minute &ndash; das am besten belegte Tempo für die Herzratenvariabilität. Ruhig und nicht zu tief atmen, durch die Nase. Wirkung ab etwa 5 Minuten, regelmäßig geübt.</div>
       <div class="tc-rounds-row">
         <span class="tc-rounds-label">Runden</span>
         <div class="stepper compact">
-          <button data-round-step="coherent" data-dir="-1">&minus;</button>
+          <button data-round-step="coherent" data-dir="-3">&minus;</button>
           <span class="value" id="tc-rounds-coherent">10</span>
-          <button data-round-step="coherent" data-dir="1">+</button>
+          <button data-round-step="coherent" data-dir="3">+</button>
         </div>
       </div>
       <button class="primary" data-start="coherent">Starten</button>
@@ -536,13 +543,13 @@
         <div class="tc-title">Physiological Sigh</div>
         <div class="tc-duration" id="tc-duration-physiologicalSigh"></div>
       </div>
-      <div class="tc-desc">Doppelter Einatmer, langes Ausatmen &ndash; von Huberman/Stanford (2023) als schnellster Weg gegen akuten Stress bestätigt. Beide Einatmer durch die Nase, ausatmen hörbar durch den Mund.</div>
+      <div class="tc-desc">Doppelter Einatmer, langes Ausatmen &ndash; in einer Stanford-Studie (2023) mit 5 Minuten täglich am besten für die Stimmung. Als Akut-Hilfe reichen ein paar Runden. Beide Einatmer durch die Nase, ausatmen hörbar durch den Mund.</div>
       <div class="tc-rounds-row">
         <span class="tc-rounds-label">Runden</span>
         <div class="stepper compact">
-          <button data-round-step="physiologicalSigh" data-dir="-1">&minus;</button>
+          <button data-round-step="physiologicalSigh" data-dir="-3">&minus;</button>
           <span class="value" id="tc-rounds-physiologicalSigh">5</span>
-          <button data-round-step="physiologicalSigh" data-dir="1">+</button>
+          <button data-round-step="physiologicalSigh" data-dir="3">+</button>
         </div>
       </div>
       <button class="primary" data-start="physiologicalSigh">Starten</button>
@@ -554,13 +561,13 @@
         <div class="tc-title">Verlängertes Ausatmen</div>
         <div class="tc-duration" id="tc-duration-extendedExhale"></div>
       </div>
-      <div class="tc-desc">Einfaches 1:2-Verhältnis (<span id="tc-pattern-extendedExhale">4 ein, 8 aus</span>) ohne Halten &ndash; der lange Ausatem aktiviert den Vagusnerv. Ein- und ausatmen durch die Nase.</div>
+      <div class="tc-desc">Einfaches 1:2-Verhältnis (<span id="tc-pattern-extendedExhale">4 ein, 8 aus</span>) ohne Halten &ndash; langsames Atmen beruhigt, das lange Ausatmen macht es leichter. Ein- und ausatmen durch die Nase.</div>
       <div class="tc-rounds-row">
         <span class="tc-rounds-label">Runden</span>
         <div class="stepper compact">
-          <button data-round-step="extendedExhale" data-dir="-1">&minus;</button>
+          <button data-round-step="extendedExhale" data-dir="-2">&minus;</button>
           <span class="value" id="tc-rounds-extendedExhale">8</span>
-          <button data-round-step="extendedExhale" data-dir="1">+</button>
+          <button data-round-step="extendedExhale" data-dir="2">+</button>
         </div>
       </div>
       <button class="primary" data-start="extendedExhale">Starten</button>
@@ -576,9 +583,9 @@
       <div class="tc-rounds-row">
         <span class="tc-rounds-label">Runden</span>
         <div class="stepper compact">
-          <button data-round-step="alternateNostril" data-dir="-1">&minus;</button>
+          <button data-round-step="alternateNostril" data-dir="-3">&minus;</button>
           <span class="value" id="tc-rounds-alternateNostril">8</span>
-          <button data-round-step="alternateNostril" data-dir="1">+</button>
+          <button data-round-step="alternateNostril" data-dir="3">+</button>
         </div>
       </div>
       <button class="primary" data-start="alternateNostril">Starten</button>
@@ -590,13 +597,13 @@
         <div class="tc-title">Bienenatmung</div>
         <div class="tc-duration" id="tc-duration-bhramari"></div>
       </div>
-      <div class="tc-desc">Sanftes Summen beim Ausatmen (Bhramari) erhöht nachweislich das Stickstoffmonoxid in der Nase. Einatmen durch die Nase, beim Ausatmen bei geschlossenem Mund summen.</div>
+      <div class="tc-desc">Sanftes Summen beim Ausatmen (Bhramari) verlängert das Ausatmen von selbst und erhöht das Stickstoffmonoxid in der Nase. Einatmen durch die Nase, beim Ausatmen bei geschlossenem Mund summen.</div>
       <div class="tc-rounds-row">
         <span class="tc-rounds-label">Runden</span>
         <div class="stepper compact">
-          <button data-round-step="bhramari" data-dir="-1">&minus;</button>
+          <button data-round-step="bhramari" data-dir="-3">&minus;</button>
           <span class="value" id="tc-rounds-bhramari">6</span>
-          <button data-round-step="bhramari" data-dir="1">+</button>
+          <button data-round-step="bhramari" data-dir="3">+</button>
         </div>
       </div>
       <button class="primary" data-start="bhramari">Starten</button>
@@ -605,10 +612,10 @@
     <div class="card technique-card" data-technique="sitali">
       <span class="last-used-tag" style="display:none">Zuletzt</span>
       <div class="tc-head">
-        <div class="tc-title">Sitali (Kühlatmung)</div>
+        <div class="tc-title">Sitali</div>
         <div class="tc-duration" id="tc-duration-sitali"></div>
       </div>
-      <div class="tc-desc">Einatmen durch die aufgerollte Zunge kühlt Körper und Nerven &ndash; klassische Yoga-Technik gegen Hitze und Anspannung. Klappt die Zunge nicht: durch die Zähne (Sitkari).</div>
+      <div class="tc-desc">Klassische Yoga-Technik: einatmen durch die aufgerollte Zunge, ausatmen durch die Nase. Fühlt sich im Mund kühl an, senkt die Körpertemperatur laut Messung aber nicht. Klappt die Zunge nicht: durch die Zähne (Sitkari).</div>
       <div class="tc-rounds-row">
         <span class="tc-rounds-label">Runden</span>
         <div class="stepper compact">
@@ -626,7 +633,7 @@
         <div class="tc-title">Löwenatem</div>
         <div class="tc-duration" id="tc-duration-lionsBreath"></div>
       </div>
-      <div class="tc-desc">Kräftiges "Ha" mit rausgestreckter Zunge &ndash; löst Kiefer-/Halsspannung, baut Frust ab, gut vor dem Reden vor Publikum. Einatmen durch die Nase.</div>
+      <div class="tc-desc">Kräftiges "Ha" mit rausgestreckter Zunge &ndash; lockert Gesicht, Kiefer und Hals, zum Beispiel vor dem Reden vor Publikum. Eine Übung zum Lösen, keine Studien zur Wirkung. Einatmen durch die Nase.</div>
       <div class="tc-rounds-row">
         <span class="tc-rounds-label">Runden</span>
         <div class="stepper compact">
@@ -795,6 +802,8 @@
       <p class="subtitle" id="reminder-note" style="margin:8px 0 0"></p>
     </div>
 
+    <div class="card safety-card" id="settings-safety"></div>
+
     <div class="card">
       <div class="setting-label">Health OS / Claude-Chat</div>
       <button class="secondary export-btn" data-export-today>Heute für Health-OS kopieren</button>
@@ -822,6 +831,7 @@
   <div id="screen-session" class="screen stage-ready">
     <div class="session-top">
       <button id="btn-cancel-session">✕ Abbrechen</button>
+      <button id="btn-pause-session">Pause</button>
       <span class="round-indicator" id="round-indicator"></span>
     </div>
 
@@ -831,6 +841,7 @@
       <div class="phase-hint" id="ready-hint">Setz dich bequem hin und mach es dir gemütlich.</div>
     </div>
 
+    <div class="paused-note">Pausiert &ndash; weiter mit &bdquo;Weiter&ldquo;</div>
     <div id="view-active" class="session-view">
       <div class="pacer-wrap">
         <div class="pacer-circle" id="pacer-circle">
@@ -892,6 +903,8 @@
         gesundheitlichen Einschränkungen vorher ärztlich abklären.</li>
         <li>Bei starkem Schwindel, Herzrasen oder Unwohlsein die Übung sofort abbrechen.</li>
         <li>Immer im Sitzen oder Liegen üben, nie im Stehen.</li>
+        <li>Nicht bei Panikstörung, nicht direkt nach dem Essen und nicht direkt vor dem Schlafen.</li>
+        <li>Danach mindestens eine Stunde kein Apnoe-Training: Das Hyperventilieren verzögert den Atemdrang.</li>
       </ul>
       <p class="subtitle" style="margin-bottom:0">Diese Hinweise findest du jederzeit wieder unter Wim Hof → Anpassen.</p>
     </div>
@@ -1174,7 +1187,8 @@
     resonancePulse: true,
     resonanceHeart: false,
     breathSensor: false,
-    techniqueRounds: { resonance: 55, box: 6, fourSevenEight: 4, coherent: 10, physiologicalSigh: 5, extendedExhale: 8, alternateNostril: 8, bhramari: 6, bellows: 20, sitali: 10, lionsBreath: 7 },
+    // Seit 2.11 rund 5 Minuten fuer die beruhigenden Techniken (Studien: Wirkung ab ~5 min/Tag).
+    techniqueRounds: { resonance: 55, box: 19, fourSevenEight: 4, coherent: 27, physiologicalSigh: 33, extendedExhale: 25, alternateNostril: 30, bhramari: 30, bellows: 20, sitali: 10, lionsBreath: 7 },
     // Nur fuer TECHNIQUES-Eintraege mit scaleSeconds:true (Box, Verlaengertes
     // Ausatmen) - deren Sekunden sind reine Verhaeltnis-Techniken ohne
     // vorgeschriebene Zahl, im Gegensatz zu z.B. 4-7-8 oder Physiological
@@ -1189,6 +1203,13 @@
   var storedSettings = loadJSON('breathewell.settings.v1', {});
   var settings = Object.assign({}, DEFAULT_SETTINGS, storedSettings);
   settings.techniqueRounds = Object.assign({}, DEFAULT_SETTINGS.techniqueRounds, storedSettings.techniqueRounds || {});
+  // 2.11: wer noch die alten Kurz-Voreinstellungen (unter 2 Minuten) hatte, bekommt die neuen ~5 Minuten.
+  // Selbst eingestellte Werte bleiben. Nur einmal (settings.rounds511).
+  if (!settings.rounds511) {
+    var OLD_ROUNDS = { box: 6, coherent: 10, physiologicalSigh: 5, extendedExhale: 8, alternateNostril: 8, bhramari: 6 };
+    Object.keys(OLD_ROUNDS).forEach(function (id) { if (settings.techniqueRounds[id] === OLD_ROUNDS[id]) settings.techniqueRounds[id] = DEFAULT_SETTINGS.techniqueRounds[id]; });
+    settings.rounds511 = true;
+  }
   settings.resonance = Object.assign({}, DEFAULT_SETTINGS.resonance, storedSettings.resonance || {});
   // Ergebnisse aus 2.3 kennen 'edge' noch nicht: Rand aus dem Tempo ableiten (Skala 6,5-4,5).
   if (settings.resonance.rate && settings.resonance.edge === undefined) {
@@ -1330,6 +1351,7 @@
     if (wakeLock) { try { wakeLock.release(); } catch (e) {} wakeLock = null; }
   }
   document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden' && state.screen === 'session' && session) sessionPause();
     if (document.visibilityState === 'visible' &&
         ((state.screen === 'session' && session) || (state.screen === 'whsession' && wh))) {
       requestWakeLock();
@@ -1340,14 +1362,16 @@
   });
 
   // ---------- Confirm dialog ----------
-  function confirmDialog(text, onYes) {
+  function confirmDialog(text, onYes, onNo, yesLabel) {
     var backdrop = document.getElementById('confirm-backdrop');
     document.getElementById('confirm-text').textContent = text;
     backdrop.classList.add('active');
     function cleanup() { backdrop.classList.remove('active'); yesBtn.onclick = null; noBtn.onclick = null; }
     var yesBtn = document.getElementById('confirm-yes'), noBtn = document.getElementById('confirm-no');
+    yesBtn.textContent = yesLabel || 'Ja';
+    yesBtn.classList.toggle('danger', !yesLabel);
     yesBtn.onclick = function () { cleanup(); onYes(); };
-    noBtn.onclick = function () { cleanup(); };
+    noBtn.onclick = function () { cleanup(); if (onNo) onNo(); };
   }
 
   // ---------- App / navigation state ----------
@@ -1463,7 +1487,7 @@
     alternateNostril: { id: 'alternateNostril', label: 'Wechselatmung', seconds: { inhale: 4, hold1: 2, exhale: 4, hold2: 0 }, editable: false, alternates: true },
     bhramari: { id: 'bhramari', label: 'Bienenatmung', seconds: { inhale: 4, hold1: 0, exhale: 6, hold2: 0 }, editable: false },
     bellows: { id: 'bellows', label: 'Bellows Breath', seconds: { inhale: 1, hold1: 0, exhale: 1, hold2: 0 }, editable: false },
-    sitali: { id: 'sitali', label: 'Sitali (Kühlatmung)', seconds: { inhale: 5, hold1: 0, exhale: 5, hold2: 0 }, editable: false },
+    sitali: { id: 'sitali', label: 'Sitali', seconds: { inhale: 5, hold1: 0, exhale: 5, hold2: 0 }, editable: false },
     lionsBreath: { id: 'lionsBreath', label: 'Löwenatem', seconds: { inhale: 4, hold1: 0, exhale: 2, hold2: 0 }, editable: false },
     custom: { id: 'custom', label: 'Eigenes Muster', seconds: null, editable: true },
     // Seit v2.3: Tempo aus dem Resonanz-Finder (settings.resonance.rate, sonst 6/min), 40:60.
@@ -1502,12 +1526,14 @@
   }
 
   // ---------- Streak ----------
-  // Ohne Argument zaehlen Technik- UND Wim-Hof-Sessions (Home/Verlauf: "habe
+  // Ohne Argument zaehlen Technik-, Wim-Hof- und Apnoe-Sessions (Home/Verlauf: "habe
   // ich heute geatmet?"); die Wim-Hof-Bestenliste und ihre Abzeichen geben
   // whSessions mit, damit der aus Ice Breath uebernommene Streak gleich bleibt.
   function distinctSortedDayKeys(list) {
     var set = {};
-    (list || sessions.concat(whSessions)).forEach(function (s) { set[dayKey(s.endedAt)] = true; });
+    // Seit 2.11 zaehlt auch das Apnoe-Training (wie im Export, atmung_ok); BOLT allein nicht.
+    var apnDays = (typeof apn !== 'undefined' && apn) ? apn.runs.map(function (r) { return { endedAt: r.end }; }) : [];
+    (list || sessions.concat(whSessions, apnDays)).forEach(function (s) { set[dayKey(s.endedAt)] = true; });
     return Object.keys(set).sort();
   }
   function longestStreak(list) {
@@ -1548,9 +1574,11 @@
       hg: opts.heart ? { log: [], since: 0, start: tech.rate, last: null } : null, motion: null,
       readyMs: opts.pulse ? PULSE_READY_MS : READY_MS,
       roundIndex: 0, phaseIndex: 0, stage: 'ready',
-      startedAt: Date.now(), phaseStartEpoch: Date.now(),
+      startedAt: Date.now(), phaseStartEpoch: Date.now(), pausedAt: null, pausedMs: 0,
       _lastReadyShown: null, _lastCountShown: null
     };
+    document.getElementById('btn-pause-session').style.display = opts.stages ? 'none' : '';
+    sessionPauseUi();
     audioInit();
     requestWakeLock();
     if (opts.pulse) pulseStart();
@@ -1676,6 +1704,7 @@
       completedRounds: session.roundCount
     };
     if (session.rate) record.rate = session.rate;
+    if (session.pausedMs > 0) record.pausedMs = session.pausedMs;
     if (session.stages) record.plannedRounds = record.completedRounds = session.stages.length;
     if (session.pulse) pulseFinish(record);
     if (session.motion) motionFinish(record);
@@ -1689,20 +1718,53 @@
   }
 
   function cancelSession() {
+    if (!session) return;
+    var wasPaused = !!session.pausedAt;
+    sessionPause();
     confirmDialog('Session wirklich abbrechen? Der Fortschritt wird nicht gespeichert.', function () {
       releaseWakeLock();
       pulseStop();
       motionStop();
       session = null;
       goHome();
-    });
+    }, function () { if (!wasPaused) sessionResume(); });
   }
+
+  // ---------- Pause (seit 2.11) ----------
+  // Pause-Knopf, Abbrechen-Dialog und App im Hintergrund halten die Session an:
+  // Die Phasenuhr wird beim Weitermachen um die Pause verschoben, und
+  // record.pausedMs zieht sie von der Dauer ab (Export, Tagesminuten, Studie).
+  // Im Hintergrund geht es nicht von selbst weiter, erst mit "Weiter".
+  function sessionPause() {
+    if (!session || session.pausedAt) return;
+    session.pausedAt = Date.now();
+    sessionPauseUi();
+  }
+  function sessionResume() {
+    if (!session || !session.pausedAt) return;
+    var d = Date.now() - session.pausedAt;
+    session.pausedAt = null;
+    session.pausedMs += d;
+    session.phaseStartEpoch += d;
+    // Herz-Nachfuehrung: Messfenster ueber die Pause hinweg waere verfaelscht.
+    if (session.hg) session.hg.since = nowS();
+    requestWakeLock();
+    if (audioCtx && audioCtx.state !== 'running') { try { audioCtx.resume(); } catch (e) {} }
+    sessionPauseUi();
+  }
+  function sessionPauseUi() {
+    var p = !!(session && session.pausedAt);
+    document.getElementById('btn-pause-session').textContent = p ? '▶ Weiter' : 'Pause';
+    document.getElementById('screen-session').classList.toggle('paused', p);
+  }
+  // Dauer einer Technik-Session ohne Pausen.
+  function sessionDurMs(s) { return Math.max(0, s.endedAt - s.startedAt - (s.pausedMs || 0)); }
 
   // ---------- Session render loop ----------
   function loop() {
     requestAnimationFrame(loop);
     if (state.screen === 'whsession' && wh) { whTick(); return; }
-    if (state.screen !== 'session' || !session) return;
+    if (state.screen !== 'session' || !session || session.pausedAt) return;
     if (session.stage === 'ready') tickReady();
     else tickActive();
   }
@@ -2742,10 +2804,12 @@
       '<button class="primary" data-apn="okSafe">Verstanden</button>';
     else if (st === 'menu') {
       h = '<div class="setting-label">Dein Bestwert (30 Tage)</div><div class="cold-clock" style="margin:6px 0 10px">' + (b ? formatClockMs(b * 1000) : '–') + '</div>';
+      // 2.11: nach Wim Hof ist der Atemdrang verzoegert (Hyperventilation) - Ohnmachtsgefahr beim Halten.
+      if (whSessions.some(function (w) { return Date.now() - w.endedAt < 3600000; })) h += '<p class="subtitle" style="margin:0 0 10px;color:var(--danger, #d9534f)"><strong>Vor weniger als einer Stunde Wim Hof geübt.</strong> Bitte erst später halten: Nach dem Hyperventilieren kommt der Atemdrang zu spät.</p>';
       if (b) {
         var kind = apnSt.kind || 'co2', tab = apnTable(kind, b);
         h += '<div class="apn-pick"><button class="' + (kind === 'co2' ? 'primary' : 'secondary') + '" data-apn="kind" data-k="co2">CO₂-Tabelle</button><button class="' + (kind === 'o2' ? 'primary' : 'secondary') + '" data-apn="kind" data-k="o2">O₂-Tabelle</button></div>' +
-          '<p class="subtitle" style="margin:0 0 6px">' + (kind === 'co2' ? 'Halt immer gleich (die Hälfte deines Bestwerts), die Pausen werden kürzer. Trainiert, mit dem Atemdrang ruhig zu bleiben.' : 'Pause immer 2 Minuten, der Halt wird länger (40 → 80 % deines Bestwerts). Trainiert längere Halte.') + ' Etwa ' + Math.round(apnDur(tab) / 60) + ' Minuten.</p>' +
+          '<p class="subtitle" style="margin:0 0 6px">' + (kind === 'co2' ? 'Halt immer gleich (die Hälfte deines Bestwerts), die Pausen werden kürzer. Trainiert, mit dem Atemdrang ruhig zu bleiben.' : 'Pause immer 2 Minuten, der Halt wird länger (40 → 80 % deines Bestwerts). Trainiert längere Halte.') + ' Etwa ' + Math.round(apnDur(tab) / 60) + ' Minuten. Für Einsteiger sind Tabellen laut Studien nicht besser als einzelne Maximalversuche, sie sind eine Art zu üben, kein Muss.</p>' +
           apnTableHtml(tab, -1) + '<button class="primary" data-apn="start">' + apnKindLabel(kind) + ' starten</button><div style="height:8px"></div>';
       }
       h += '<button class="' + (b ? 'secondary' : 'primary') + '" data-apn="maxIntro">' + (b ? 'Bestwert neu messen' : 'Bestwert messen') + '</button>';
@@ -2842,7 +2906,7 @@
   }
   /** Zaehlt fuer die Studie: Resonanz/Coherent, Start ab 17 Uhr, mindestens 5 Minuten (wie HealthLog). */
   function studyEveningDone(list, k) {
-    return list.some(function (x) { return dayKey(x.startedAt) === k && (x.techniqueId === 'resonance' || x.techniqueId === 'coherent') && new Date(x.startedAt).getHours() >= 17 && Math.round((x.endedAt - x.startedAt) / 60000) >= 5; });
+    return list.some(function (x) { return dayKey(x.startedAt) === k && (x.techniqueId === 'resonance' || x.techniqueId === 'coherent') && new Date(x.startedAt).getHours() >= 17 && Math.round(sessionDurMs(x) / 60000) >= 5; });
   }
   function studyBanner() {
     var el = document.getElementById('study-banner');
@@ -2898,7 +2962,7 @@
         parts.push('Wim Hof ' + runden(s.rounds.length) + ', Ø Hold ' + formatClockMs(whAvgMs(s)));
         totalMin += min;
       } else {
-        var m = minutesOf(s.endedAt - s.startedAt);
+        var m = minutesOf(sessionDurMs(s));
         if (s.finder) {
           lines.push(hhmm(s.startedAt) + (s.finder.follow ? ' Resonanz-Nachmessung: ' : ' Resonanz-Finder: ') + (s.finder.best ? 'bestes Tempo ' + fmt1(s.finder.best) + '/min' : 'kein brauchbares Signal') +
             ' (' + s.finder.stages.map(function (x) { return fmt1(x.rate) + ': ' + (x.amp != null && x.q >= MIN_Q ? fmt1(x.amp) : '–'); }).join(' · ') + ' Schwankung) | ' + m + ' min');
@@ -3043,7 +3107,23 @@
   document.getElementById('btn-import-back').addEventListener('click', goHome);
 
   // ---------- Home ----------
+  // Allgemeiner Sicherheitshinweis (2.11): einmal auf der Startseite, dauerhaft in den Einstellungen.
+  var SAFETY_HTML = '<div class="setting-label">Sicher üben</div><ul>' +
+    '<li>Schwindel, Kribbeln oder Luftnot heißen: normal weiteratmen, nicht durchhalten.</li>' +
+    '<li>Langsames Atmen ruhig und nicht tief – zu tiefes Atmen führt auch bei 6/min zu Überatmung.</li>' +
+    '<li>Bei Panikstörung, in der Schwangerschaft, bei Epilepsie oder Herz-Kreislauf-Problemen nur die langsamen Techniken ohne langen Halt; Bellows, Wim Hof und Apnoe nur nach ärztlicher Rücksprache.</li>' +
+    '<li>Schnelles Atmen und Atem-Halte nie im Wasser oder beim Fahren.</li>' +
+    '<li>Regelmäßigkeit zählt mehr als die Technik: Studien finden die Wirkung ab etwa 5 Minuten am Tag über Wochen. Die App ersetzt keine Behandlung.</li></ul>';
+  document.getElementById('settings-safety').innerHTML = SAFETY_HTML;
+  function renderSafety() {
+    var el = document.getElementById('home-safety');
+    el.innerHTML = settings.safetyOk ? '' : '<div class="card safety-card">' + SAFETY_HTML + '<button class="secondary" id="btn-safety-ok">Verstanden</button></div>';
+    var b = document.getElementById('btn-safety-ok');
+    if (b) b.onclick = function () { settings.safetyOk = true; persistSettings(); renderSafety(); };
+  }
+
   function renderHome() {
+    renderSafety();
     studyBanner();
     var cur = currentStreak();
     var wrap = document.getElementById('streak-badge-wrap');
@@ -3070,7 +3150,7 @@
     document.getElementById('tc-desc-resonance').innerHTML = (rs.rate
       ? 'Dein Tempo: <strong>' + fmt1(rs.rate) + ' Atemzüge pro Minute</strong> (' + fmt1(rt.phases[0].seconds) + ' s ein, ' + fmt1(rt.phases[1].seconds) + ' s aus), gefunden am ' + new Date(rs.at).toLocaleDateString('de-DE') + '.' +
         (rs.edge ? ' Liegt am Rand: Nachmessung über „Resonanz-Finder“.' : '')
-      : 'Noch nicht gemessen: Der <strong>Resonanz-Finder</strong> probiert fünf Tempos und misst per Kamera, bei welchem dein Puls am stärksten mitschwingt. Bis dahin 6 pro Minute.') +
+      : 'Noch nicht gemessen: Der <strong>Resonanz-Finder</strong> probiert fünf Tempos und misst per Kamera, bei welchem dein Puls am stärksten mitschwingt. Bis dahin 6 pro Minute.' + ' Ruhig und nicht zu tief atmen.') +
       (lastP ? ' Zuletzt: Puls-Schwankung ' + fmt1(lastP.amp) + '/min' + (lastP.coh != null ? ', Kohärenz ' + lastP.coh + ' %' : '') + '.' : '');
 
     boltHome();
@@ -3098,7 +3178,8 @@
   /** Zahlen fuer die Heute-Karte (rein): Serie, Minuten heute, letzter BOLT-Tageswert. */
   function heroStats(k) {
     var min = 0;
-    sessions.forEach(function (x) { if (dayKey(x.endedAt) === k) min += (x.endedAt - x.startedAt) / 60000; });
+    sessions.forEach(function (x) { if (dayKey(x.endedAt) === k) min += sessionDurMs(x) / 60000; });
+    apn.runs.forEach(function (x) { if (dayKey(x.end) === k) min += (x.end - x.at) / 60000; });
     whSessions.forEach(function (x) { if (dayKey(x.endedAt) === k) min += whDurationMs(x) / 60000; });
     var bd = boltDaily(bolts), lb = bd[bd.length - 1];
     return { streak: currentStreak(), min: Math.round(min), bolt: lb ? lb.s : null, boltToday: !!lb && lb.day === k };
@@ -3143,9 +3224,9 @@
   }
 
   var ROUNDS_META = {
-    resonance: { min: 10, max: 150 }, box: { min: 1, max: 20 }, fourSevenEight: { min: 1, max: 20 }, coherent: { min: 1, max: 30 },
-    physiologicalSigh: { min: 1, max: 10 }, extendedExhale: { min: 1, max: 20 },
-    alternateNostril: { min: 2, max: 20 }, bhramari: { min: 1, max: 20 },
+    resonance: { min: 10, max: 150 }, box: { min: 1, max: 40, step: 2 }, fourSevenEight: { min: 1, max: 20 }, coherent: { min: 1, max: 60, step: 3 },
+    physiologicalSigh: { min: 1, max: 70, step: 3 }, extendedExhale: { min: 1, max: 50, step: 2 },
+    alternateNostril: { min: 2, max: 60, step: 3 }, bhramari: { min: 1, max: 60, step: 3 },
     bellows: { min: 5, max: 40 }, sitali: { min: 3, max: 20 }, lionsBreath: { min: 3, max: 15 }
   };
   document.querySelectorAll('[data-round-step]').forEach(function (btn) {
@@ -3161,6 +3242,12 @@
   document.querySelectorAll('[data-start]').forEach(function (btn) {
     btn.addEventListener('click', function () {
       var id = btn.getAttribute('data-start');
+      // Bellows: schnelles Atmen hat die meisten Nebenwirkungen - einmal Hinweis wie bei Wim Hof.
+      if (id === 'bellows' && !settings.bellowsOk) {
+        confirmDialog('Bellows ist schnelles, kräftiges Atmen. Nur im Sitzen, nie im Wasser oder beim Fahren. Schwindel oder Kribbeln heißt: normal weiteratmen und aufhören. Nicht bei Panikstörung, Epilepsie, Herzproblemen, hohem Blutdruck, in der Schwangerschaft oder direkt nach dem Essen. Danach eine Minute ruhig atmen.',
+          function () { settings.bellowsOk = true; persistSettings(); btn.click(); }, null, 'Verstanden, starten');
+        return;
+      }
       var heart = id === 'resonance' && !!settings.resonanceHeart;
       startSession(resolveTechnique(id), { pulse: heart || (id === 'resonance' && settings.resonancePulse), heart: heart });
     });
@@ -3356,7 +3443,7 @@
         resultText = 'Nächstes Mal ' + formatSecondsPattern(id) + ' Sekunden.';
       } else {
         var bounds = roundsBoundsFor(id);
-        var next = Math.max(bounds.min, Math.min(bounds.max, feedbackBase.rounds + delta));
+        var next = Math.max(bounds.min, Math.min(bounds.max, feedbackBase.rounds + delta * (bounds.step || 1)));
         setRoundsFor(id, next);
         resultText = 'Nächstes Mal ' + next + ' Runden.';
       }
@@ -3377,7 +3464,7 @@
     document.getElementById('summary-extra').innerHTML = heartSummaryHtml(record) + motionSummaryHtml(record) + resonanceSummaryHtml(record);
     document.getElementById('summary-technique').textContent = finder && record.finder && record.finder.follow ? 'Resonanz-Nachmessung' : techniqueLabel(record.techniqueId);
     document.getElementById('summary-rounds').textContent = record.completedRounds + ' / ' + record.plannedRounds;
-    document.getElementById('summary-duration').textContent = formatDurationLong((record.endedAt - record.startedAt) / 1000);
+    document.getElementById('summary-duration').textContent = formatDurationLong(sessionDurMs(record) / 1000);
     document.getElementById('feedback-result').textContent = '';
   }
 
@@ -3444,7 +3531,7 @@
     var entries = sessions.map(function (s) {
       var right = s.finder ? (s.finder.best ? 'Tempo ' + fmt1(s.finder.best) + '/min' : 'ohne Ergebnis')
         : (s.rate ? s.completedRounds + ' Atemzüge' : runden(s.completedRounds)) + (s.pulse && s.pulse.coh != null ? ' · Koh. ' + s.pulse.coh + ' %' : '');
-      return { at: s.startedAt, title: techniqueLabel(s.techniqueId), right: right, dur: s.endedAt - s.startedAt };
+      return { at: s.startedAt, title: techniqueLabel(s.techniqueId), right: right, dur: sessionDurMs(s) };
     }).concat(whSessions.map(function (s) {
       return { at: s.startedAt, title: 'Wim Hof', right: runden(s.rounds.length) + ' · Ø ' + formatClockMs(whAvgMs(s)), dur: whDurationMs(s) };
     })).sort(function (a, b) { return b.at - a.at; });
@@ -3470,6 +3557,10 @@
   document.getElementById('btn-settings-back').addEventListener('click', goHome);
   document.getElementById('btn-history-back').addEventListener('click', goHome);
   document.getElementById('btn-cancel-session').addEventListener('click', cancelSession);
+  document.getElementById('btn-pause-session').addEventListener('click', function () {
+    if (!session) return;
+    if (session.pausedAt) sessionResume(); else sessionPause();
+  });
   document.getElementById('btn-summary-done').addEventListener('click', goHome);
 
   // ---------- Selbsttest Resonanz (Konsole: bwResTests()) ----------
@@ -3570,6 +3661,25 @@
     var ea = dayExportText('2026-12-08'), ja = ea && JSON.parse(ea.split('ATMUNG-JSON-START\n')[1].split('\nATMUNG-JSON-ENDE')[0]);
     T('Apnoe: Export mit Runden und Bestwert', ea && ea.indexOf('Apnoe-Bestwert: 2:30') > 0 && ea.indexOf('Apnoe CO₂-Tabelle: 7/8 Runden gehalten, Halt 1:15 | 16 min') > 0 && ja.apnoe_max_s === 150 && ja.atmung_min === 16 && ja.atmung_ok === true, ea);
     apn = svA; bolts = svB; sessions = svS; whSessions = svW;
+    // 2.11: Pause, Serie mit Apnoe, Standard-Dauer
+    var p0 = D('2026-12-10', 18);
+    var pr = { techniqueId: 'coherent', startedAt: p0, endedAt: p0 + 9 * 60000, pausedMs: 4 * 60000, completedRounds: 27 };
+    T('Pause: Dauer ohne Pause, Export und Studie', sessionDurMs(pr) === 5 * 60000 && !studyEveningDone([Object.assign({}, pr, { endedAt: p0 + 8 * 60000 })], '2026-12-10') && studyEveningDone([pr], '2026-12-10'));
+    sessions = [pr]; whSessions = []; bolts = []; apn = { ok: true, max: [], runs: [] };
+    var ep = dayExportText('2026-12-10'), jp = JSON.parse(ep.split('ATMUNG-JSON-START\n')[1].split('\nATMUNG-JSON-ENDE')[0]);
+    T('Pause: Export zaehlt 5 statt 9 Minuten', jp.atmung_min === 5 && ep.indexOf('| 5 min') > 0, ep);
+    var today = Date.now();
+    sessions = [{ techniqueId: 'box', startedAt: today - 2 * 864e5 - 6e5, endedAt: today - 2 * 864e5 }];
+    apn = { ok: true, max: [], runs: [{ at: today - 864e5 - 9e5, end: today - 864e5, kind: 'co2', tab: c2, rounds: [] }, { at: today - 6e5, end: today, kind: 'co2', tab: c2, rounds: [] }] };
+    T('Serie zaehlt Apnoe-Tage mit', currentStreak() === 3 && Math.round(heroStats(dayKey(today)).min) === 10, currentStreak());
+    apn = svA; bolts = svB; sessions = svS; whSessions = svW;
+    var five = ['box', 'coherent', 'physiologicalSigh', 'extendedExhale', 'alternateNostril', 'bhramari'].every(function (id) {
+      var t = TECHNIQUES[id], sec = t.seconds || DEFAULT_SETTINGS.techniqueSeconds[id], cyc = PHASE_ORDER.reduce(function (a, k) { return a + (sec[k] || 0); }, 0);
+      var dur = cyc * DEFAULT_SETTINGS.techniqueRounds[id];
+      return dur >= 270 && dur <= 330 && DEFAULT_SETTINGS.techniqueRounds[id] <= ROUNDS_META[id].max;
+    });
+    T('Voreinstellung: beruhigende Techniken etwa 5 Minuten', five);
+    T('Sitali heisst nicht mehr Kuehlatmung', techniqueLabel('sitali') === 'Sitali');
     console.log('Resonanz-Selbsttest: ' + ok + ' OK, ' + fail + ' Fehler');
     return { ok: ok, fail: fail };
   };
