@@ -1,8 +1,8 @@
 # Breathe Well
 
-Offline Android-App mit elf Atemtechniken (Box Breathing, 4-7-8, Coherent,
+Offline Android-App mit zwoelf Atemtechniken (Box Breathing, 4-7-8, Coherent,
 Physiological Sigh, Verlaengertes Ausatmen, Wechselatmung, Bienenatmung,
-Bellows, Sitali, Loewenatem, Eigenes Muster) plus Wim Hof als eigener
+Bellows, Sitali, Loewenatem, Eigenes Muster, Mein Resonanz-Tempo) plus Wim Hof als eigener
 Sitzungstyp (seit v2.0, aus ice-breath uebernommen), Vibration, Ton,
 taeglicher Erinnerung, adaptiver Rundenzahl und Text-Export fuer den
 Health-OS-Chat, reine Web-App in einer Datei, die per
@@ -130,3 +130,5 @@ v2.8 (code 21, 2026-12-06): **Atem-Sensor** (Einstellung „Atem-Sensor“, `set
 v2.9 (code 22, 2026-12-07): **Design-Pilot** (Vorlage fuer ein gemeinsames Design aller Apps). CSS-Block „Design 2026“ am Ende von <style>: neue Tokens (Nacht/Petrol dunkel, Papierweiss hell, `--on-accent`, `--shadow`, `--glow`, `--r-lg`), Karten ohne Rahmen mit weichem Schatten, Pillen-Knoepfe, Session mit Verlaeufen und Lichthof um den Kreis (ein = Petrol, aus = Blau). Startseite: Datum, Heute-Karte `renderHero` (Serie, Minuten heute, letzter BOLT, Schnellstart der zuletzt geuebten Technik, sonst Resonanz; klickt den Start-Knopf der Karte), Uebungskarten zugeklappt (Klick auf die Karte, Akkordeon), untere Leiste sticky. Alte CSS-Regeln bleiben als Basis. Selbsttest 28/28; Browser hell/dunkel/Session geprueft.
 
 v2.10 (code 23, 2026-12-11): **Apnoe-Training** (Home-Karte nach BOLT, Screen `apn`). Sicherheitshinweis beim ersten Öffnen (`apn.ok`), Bestwert-Messung (2 min ruhig atmen, dann Halt mit Stoppuhr, unter 20 s verworfen; `apnBest` = Maximum der letzten 30 Tage), CO₂-Tabelle (Halt 50 % des Bestwerts, Pausen 2:00 → 0:15) und O₂-Tabelle (Pause 2:00, Halt 40 → 80 %), je 8 Runden (`apnTable`). Ton und Vibration bei Phasenwechsel und den letzten 3 s, „Muss atmen“ = Runde nicht gehalten, „Beenden“ speichert die gelaufenen Runden. Daten `breathewell.apnea.v1` = {max:[{at,s}], runs:[{at,end,kind,tab,rounds}], ok}. Export: Zeilen „Apnoe-Bestwert“ und „Apnoe CO₂-Tabelle: x/8 Runden gehalten“, zählt in `atmung`/`atmung_min`, JSON `apnoe_max_s` (Debrief-Skill kennt das Feld noch nicht, schadet nicht). Selbsttest 32/32; Ablauf im Browser mit `?fast=1` durchgespielt; am Gerät offen.
+
+v2.11 (code 24, 2026-12-13): **Studienlage und Fixes** (Details in README "Aktueller Stand"). Beruhigende Techniken standardmaessig ~5 min (alte Voreinstellungen einmalig angehoben, `settings.rounds511`; Stepper-Schritt `ROUNDS_META[id].step`), Pause-Knopf plus Auto-Pause beim Verlassen und im Abbrechen-Dialog (`record.pausedMs`, Dauer immer ueber `sessionDurMs()`), Serie und Tagesminuten zaehlen Apnoe mit, Sicherheitshinweise (allgemein, Bellows, Wim Hof, Apnoe nach Wim Hof), Texte ohne unbelegte Versprechen (Sitali nicht mehr „Kuehlatmung“). Export-Format unveraendert. Selbsttest 37/37; am Geraet offen.

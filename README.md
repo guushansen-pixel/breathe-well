@@ -43,8 +43,9 @@ APK-Versionen für Android nicht unterscheidbar:
 Das Icon liegt bewusst **neben** `web\`, nicht darin - sonst wanderte es
 zusätzlich als Web-Asset in die APK.
 
-Getestet wird primär im Desktop-Browser via `file://` (`web/index.html`
-direkt öffnen). `?fast=1` an die URL anhängen, um alle Phasen-Dauern durch
+Getestet wird primär im Desktop-Browser über `node tools/serve.mjs` und
+`http://localhost:8270/web/` (unter `file://` speichert localStorage nicht
+zuverlässig). Selbsttest in der Konsole: `bwResTests()`. `?fast=1` an die URL anhängen, um alle Phasen-Dauern durch
 10 zu teilen und eine komplette Session in Sekunden durchzuklicken.
 
 ## Technik-Engine
@@ -58,9 +59,9 @@ nach `inhale`, einzig für den Physiological Sigh gebraucht):
 - **Box Breathing**: 4-4-4-4.
 - **4-7-8**: 4s ein / 7s halten / 8s aus (kein zweiter Hold).
 - **Coherent Breathing**: 5.5s ein / 5.5s aus (keine Holds).
-- **Physiological Sigh**: 2s ein, 1s kurz nachatmen, 6s aus - Huberman/
-  Feldman, per Stanford-RCT 2023 (Cell Reports Medicine) belegt als
-  schnellster Weg, akuten Stress zu senken.
+- **Physiological Sigh**: 2s ein, 1s kurz nachatmen, 6s aus - Balban et al.
+  2023 (Cell Reports Medicine): mit 5 min täglich über einen Monat das beste
+  Ergebnis für die Stimmung; als 1-Minuten-Akuthilfe so gut wie Box.
 - **Verlängertes Ausatmen**: 4s ein / 8s aus, keine Holds - einfaches
   1:2-Verhältnis, aktiviert über den langen Ausatem den Vagusnerv (Nestor,
   *Breath*).
@@ -74,10 +75,10 @@ nach `inhale`, einzig für den Physiological Sigh gebraucht):
 - **Bellows Breath** (Bhastrika): 1s ein / 1s aus, 20 Runden - energetisierend
   statt beruhigend, füllt die "Energize"-Kategorie, die sonst in keiner
   anderen Technik hier vorkommt. Immer im Sitzen, bei Schwindel abbrechen.
-- **Sitali** (Kühlatmung): 5s ein durch die aufgerollte Zunge (Alternative
-  Sitkari: durch die Zähne) / 5s aus durch die Nase - klassische
-  Kühl-Pranayama, füllt die "Hitze/Anspannung abkühlen"-Nische, die sonst
-  fehlt.
+- **Sitali**: 5s ein durch die aufgerollte Zunge (Alternative Sitkari:
+  durch die Zähne) / 5s aus durch die Nase. Seit 2.11 nicht mehr
+  "Kühlatmung": die einzige Messstudie (Telles 2020) fand steigende statt
+  sinkende Körpertemperatur.
 - **Löwenatem** (Simhasana): 4s ein durch die Nase / 2s kräftiges "Ha" durch
   den Mund mit rausgestreckter Zunge - löst Kiefer-/Halsspannung und baut
   Frust ab; anderer Mechanismus als Bellows (Ausdruck/Lösen statt
@@ -179,6 +180,40 @@ ice-breaths Implementierung.
 
 ## Aktueller Stand
 
+Die Versionen 2.1 bis 2.10 sind in CLAUDE.md ("Aktueller Stand") beschrieben.
+
+**v2.11 (code 24, 2026-12-13) - Studienlage und Fixes**: aus der
+Studien-Recherche (Claude-Doc "Breathe Well: Studienlage zu den
+Atemtechniken") und dem Repo-Check:
+- **Standard-Dauer ~5 min** für die beruhigenden Techniken (Box 19,
+  Coherent 27, Physiological Sigh 33, Verlängertes Ausatmen 25, Wechselatmung
+  30, Bienenatmung 30 Runden; vorher 40-110 s). Studien finden Wirkung ab
+  etwa 5 min/Tag (Bentley 2023, Balban 2023). Wer noch die alten
+  Voreinstellungen hatte, bekommt einmalig die neuen (`settings.rounds511`),
+  selbst gewählte Werte bleiben. Stepper und "zu leicht/zu schwer" springen
+  dort um `ROUNDS_META[id].step` (2-3 Runden, etwa eine halbe Minute).
+  4-7-8, Bellows, Sitali, Löwenatem bleiben kurz.
+- **Pause**: Knopf in der Session, außerdem pausiert der Abbrechen-Dialog
+  und das Verlassen der App (`visibilitychange` hidden). Weiter nur per
+  Knopf. `record.pausedMs` wird über `sessionDurMs()` von der Dauer
+  abgezogen (Export `atmung_min`, Tagesminuten, Abend-Studie, Verlauf).
+  Nicht im Resonanz-Finder (Knopf ausgeblendet), Wim Hof unverändert.
+- **Serie und "Min. heute"** zählen das Apnoe-Training mit, wie der Export
+  (`atmung_ok`). BOLT allein zählt weiterhin nicht.
+- **Sicherheit**: allgemeiner Hinweis einmal auf der Startseite
+  (`settings.safetyOk`) und dauerhaft in den Einstellungen; Hinweis vor der
+  ersten Bellows-Session (`settings.bellowsOk`); Wim-Hof-Hinweise um
+  Panikstörung, Essen/Schlafen und "eine Stunde kein Apnoe" ergänzt; Apnoe
+  warnt, wenn Wim Hof weniger als eine Stunde her ist.
+- **Texte ohne unbelegte Versprechen**: Sitali ohne "Kühlatmung", 4-7-8 ohne
+  "hilft beim Einschlafen", Löwenatem ohne Wirkversprechen, Coherent und
+  Resonanz mit "ruhig, nicht zu tief", Apnoe-Tabellen ehrlich eingeordnet.
+- Export-Format unverändert (nur das Label "Sitali" statt "Sitali
+  (Kühlatmung)").
+Selbsttest 37/37, im Browser durchgespielt; am Gerät offen.
+
+Früherer Stand (v1.x bis 2.0):
+
 **Stage 1** (device-getestet auf dem Pixel 11 Pro, Feedback eingearbeitet):
 Box, 4-7-8, Coherent, Custom; rein visueller Pacer ohne Audio; Verlauf mit
 Streak + Technik-Breakdown; Theme System/Hell/Dunkel; Nase/Mund-Hinweise pro
@@ -216,10 +251,8 @@ Erste Stage, die über reines WebView-JS hinausgeht (JS-Bridge,
 AlarmManager, BroadcastReceiver, Laufzeit-Permission).
 
 **Stage 6 - Adaptive Rundenzahl** (gebaut, noch nicht geräte-getestet):
-siehe Abschnitt oben. Apnoe-/Atem-Anhalte-Training bewusst NICHT hier
-eingebaut - das ist architektonisch [ice-breath](../ice-breath)s Job (offene,
-nutzerbeendete Halte-Phasen + Bestzeiten-Tracking), nicht diese fest
-getaktete Engine.
+siehe Abschnitt oben. Apnoe-Training kam später doch dazu (v2.10), mit eigener
+Engine statt über die fest getaktete Session-Engine.
 
 Audio (Stage 7) ist gebaut, siehe oben - noch nicht mit echtem Ton auf dem
 Gerät gehört (nur im Browser auf Fehlerfreiheit geprüft).
@@ -361,6 +394,6 @@ aber bewusst noch nicht implementiert:
 
 Gesprochene Sprachführung (Audio-Cues sind seit Stage 7 drin, echte
 Stimmaufnahmen wären ein eigener, viel größerer Schritt), geführte
-Programme/Kurse (siehe Brainstorm oben, optional - evtl. fällt uns noch was
-Besseres ein), ein Technik-Builder über die vier Zahlenfelder hinaus, Wim
-Hof (das deckt ice-breath ab).
+Programme/Kurse (siehe Brainstorm oben; laut App-Vergleich vom 2026-12-13
+die größte Lücke und der nächste sinnvolle Schritt), ein Technik-Builder
+über die vier Zahlenfelder hinaus.
