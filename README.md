@@ -212,6 +212,33 @@ Atemtechniken") und dem Repo-Check:
   (Kühlatmung)").
 Selbsttest 37/37, im Browser durchgespielt; am Gerät offen.
 
+**v2.12 (code 25, 2026-12-13) - Üben leichter machen, Wirkung sichtbar**
+(Roadmap-Punkte 2.12 bis 2.15 aus dem App-Vergleich, in einer Version):
+- **Ruhemodus**: Knopf ☾ in der Session (und "Ruhemodus als Standard" in den
+  Einstellungen, `settings.quietMode`) legt einen schwarzen Schleier über
+  alles; Tippen zeigt den Kreis 4 s (`quietPeek`). Der Bildschirm bleibt an
+  (OLED-Schwarz), denn gesperrt pausiert die Session wie in 2.11: die WebView
+  hat im Hintergrund keine verlässliche Uhr, ein Vordergrund-Dienst würde
+  daran nichts ändern. Nicht bei Kamera-Puls und Finder. Dazu optional
+  **Sekunden-Ticks** (`settings.ticksOn`, `cueTick`).
+- **Programme** (`PROGRAMS`, `settings.program = {id, start}`): "28 Tage
+  zyklisches Seufzen" (5 min, Balban 2023), "4 Wochen Resonanz-Training"
+  (10 dann 15 min), "Einstieg: 7 Tage, 7 Techniken". Fortschritt nur aus dem
+  Verlauf (`programProgress`: Technik des Tages mit mindestens 80 % der
+  Minuten), verpasste Tage setzen nicht zurück. Startkarte unter der
+  Heute-Karte; `startProgramStep` setzt die Runden aus den Minuten
+  (`programRounds`), `record.program` markiert die Session.
+- **Check-in** (`settings.checkinOn`, Standard an): Anspannung 1-5 vor dem
+  Countdown (Stage `checkin`, Zeit beginnt erst danach) und auf der
+  Zusammenfassung, `record.checkin = {pre, post}`. Verlauf zeigt "Was dir
+  hilft" (`checkinStats`, ab 3 Check-ins je Technik, 60 Tage). Export: nur
+  im Textteil ", Anspannung 4→2", JSON unverändert.
+- **Kohärenz-Trend**: Tageswert aus Resonanz-Sessions mit gutem Signal
+  (`cohDaily`), Ø 7 gegen 7 Tage (`cohTrend`) und 30-Tage-Kurve
+  (`trendChart`) im Verlauf.
+- Fix: `renderHome` stolperte über Karten ohne "Zuletzt"-Marke.
+Selbsttest 42/42, Abläufe im Browser durchgespielt; am Gerät offen.
+
 Früherer Stand (v1.x bis 2.0):
 
 **Stage 1** (device-getestet auf dem Pixel 11 Pro, Feedback eingearbeitet):
