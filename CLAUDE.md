@@ -136,3 +136,5 @@ v2.11 (code 24, 2026-12-13): **Studienlage und Fixes** (Details in README "Aktue
 v2.12 (code 25, 2026-12-13): **Ruhemodus, Programme, Check-in, Kohaerenz-Trend** (Details README). Ruhemodus = schwarzer Schleier, Bildschirm bleibt an (gesperrt pausiert die Session bewusst weiter), Sekunden-Ticks optional. Programme ohne eigenes Datenmodell (`settings.program`, Fortschritt aus dem Verlauf). Check-in `record.checkin`, Export nur Textzeile. Selbsttest 42/42; am Geraet offen.
 
 v2.13 (code 26, 2026-12-15): Fixes aus dem Geraetetest 2.12: Wim-Hof-Pause (Knopf, Verlassen, Abbrechen-Dialog; nicht im Halt), BOLT-Hinweis "fuer heute zaehlt die erste Messung" plus spaetere Werte auf der Startkarte, Streifen unter der Statusleiste. Selbsttest 43/43; am Geraet offen.
+
+v2.14 (code 27, 2026-12-15): Startseite (Heute-Karte, BOLT-Karte) zeigt die letzte BOLT-Messung (`boltLast`) und alle des Tages; Tageswert fuer Trend/Export bleibt die erste. Geraetetest 2.13: Wim-Hof-Pause und Statusleiste ok.
