@@ -410,6 +410,7 @@
   .quiet-veil.faded span { opacity: 0; }
   #screen-session.quiet .quiet-veil { display: block; }
   #screen-session.quiet.peek .quiet-veil, #screen-session.quiet.paused .quiet-veil { display: none; }
+  #screen-session.stage-checkin .quiet-veil, #screen-session.stage-pulsecheck .quiet-veil { display: none !important; }
   /* Programme (2.13) */
   .prog-dots { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0 10px; }
   .prog-dots i { width: 10px; height: 10px; border-radius: 50%; background: currentColor; opacity: 0.15; }
@@ -424,6 +425,10 @@
   .scale-row button { width: 48px; height: 48px; border-radius: 50%; font-size: 1.1em; padding: 0; }
   #view-checkin .scale-row button { background: rgba(255,255,255,0.12); color: #fff; border: none; }
   .scale-ends { display: flex; justify-content: space-between; max-width: 280px; margin: 0 auto; font-size: 0.8em; opacity: 0.7; }
+  /* Puls vorher/nachher (2.15) */
+  #screen-session.stage-pulsecheck #view-pulsecheck { display: flex; }
+  #screen-session.stage-pulsecheck { background: radial-gradient(110% 70% at 50% 35%, #3A1B2E, #0A111E); }
+  .pc-big { font-size: 3.2em; font-weight: 700; margin: 10px 0 2px; font-variant-numeric: tabular-nums; }
   .scale-row button.picked { background: var(--accent2) !important; color: var(--on-accent, #fff) !important; }
   /* 2.13 (Geraetetest): beim Scrollen lief der Inhalt unter die durchsichtige Statusleiste und
      ueberdeckte Uhrzeit/Akku. Fester Streifen in Hoehe der Statusleiste; hell in Petrol, damit
@@ -819,6 +824,10 @@
         <label class="switch"><input type="checkbox" id="toggle-checkin"><span class="slider"></span></label>
       </div>
       <div class="toggle-row">
+        <span>Puls vor und nach der Übung<br><small class="subtitle" style="margin:0">je 30 s Finger auf die Kamera; zeigt, wie stark der Puls sinkt</small></span>
+        <label class="switch"><input type="checkbox" id="toggle-pulsecheck"><span class="slider"></span></label>
+      </div>
+      <div class="toggle-row">
         <span>Ruhemodus als Standard<br><small class="subtitle" style="margin:0">Session startet mit schwarzem Bildschirm (umschaltbar mit ☾)</small></span>
         <label class="switch"><input type="checkbox" id="toggle-quiet"><span class="slider"></span></label>
       </div>
@@ -890,6 +899,13 @@
       <div class="scale-ends" style="width:280px"><span>1 ganz ruhig</span><span>5 sehr angespannt</span></div>
       <button class="secondary" id="btn-checkin-skip" style="margin-top:22px;background:transparent;color:rgba(255,255,255,0.7);border:none">Überspringen</button>
     </div>
+    <div id="view-pulsecheck" class="session-view">
+      <div class="phase-title">Puls vorher</div>
+      <div class="phase-hint" style="margin-top:6px">Finger locker auf Kamera und Blitz legen, ruhig sitzen.</div>
+      <div class="pc-big" id="pc-pre-num">–</div>
+      <div class="pulse-info" id="pc-pre-info">Kamera startet …</div>
+      <button class="secondary" id="btn-pc-skip" style="margin-top:22px;background:transparent;color:rgba(255,255,255,0.7);border:none">Überspringen</button>
+    </div>
     <div class="quiet-veil" id="quiet-veil"><span>Ruhemodus &ndash; Ton und Vibration führen. Tippen zeigt den Kreis.</span></div>
     <div class="paused-note">Pausiert &ndash; weiter mit &bdquo;Weiter&ldquo;</div>
     <div id="view-active" class="session-view">
@@ -929,6 +945,12 @@
       <div class="subtitle" style="margin:0" id="summary-checkin-pre"></div>
       <div class="scale-row" id="checkin-post"></div>
       <p class="subtitle" id="checkin-result" style="margin:4px 0 0"></p>
+    </div>
+    <div class="card" style="text-align:center;display:none" id="summary-pc-card">
+      <div class="setting-label" style="margin-bottom:4px">Puls</div>
+      <div style="font-size:1.3em; font-weight:700" id="summary-pc-val"></div>
+      <div class="subtitle" style="margin:4px 0 0" id="summary-pc-info"></div>
+      <button class="secondary" id="btn-pc-post" style="margin-top:10px">Nachher messen (30 s)</button>
     </div>
     <div id="summary-extra"></div>
     <div class="card" style="text-align:center" id="summary-feedback-card">
@@ -1657,7 +1679,9 @@
       : 'Setz dich bequem hin und mach es dir gemütlich.';
     document.getElementById('pulse-info').textContent = 'Kamera startet …';
     // Check-in (2.14): vor dem Countdown, nicht im Finder. Die Zeit beginnt erst nach der Antwort.
+    session.pcWanted = !!settings.pulseCheck && !opts.pulse && !opts.stages;
     if (settings.checkinOn !== false && !opts.stages) { session.stage = 'checkin'; sessionClass('stage-checkin'); }
+    else if (session.pcWanted) pcPreStart();
     else sessionClass('stage-ready');
     quietApply(true);
     renderRoundIndicator();
@@ -1778,6 +1802,7 @@
     if (session.rate) record.rate = session.rate;
     if (session.pausedMs > 0) record.pausedMs = session.pausedMs;
     if (session.pre) record.checkin = { pre: session.pre };
+    if (session.pcPre) record.puls = { pre: session.pcPre.hr };
     if (session.program) record.program = session.program;
     if (session.stages) record.plannedRounds = record.completedRounds = session.stages.length;
     if (session.pulse) pulseFinish(record);
@@ -1799,6 +1824,7 @@
       releaseWakeLock();
       pulseStop();
       motionStop();
+      if (session.pcStop) session.pcStop();
       session = null;
       goHome();
     }, function () { if (!wasPaused) sessionResume(); });
@@ -1869,12 +1895,94 @@
   function checkinDone(pre) {
     if (!session || session.stage !== 'checkin') return;
     session.pre = pre || null;
+    if (session.pcWanted) { pcPreStart(); return; }
+    preDone();
+  }
+  function preDone() {
     session.stage = 'ready';
     session.startedAt = session.phaseStartEpoch = Date.now();
     sessionClass('stage-ready');
   }
   scaleButtons(document.getElementById('checkin-pre'), 0, checkinDone);
   document.getElementById('btn-checkin-skip').addEventListener('click', function () { checkinDone(null); });
+  // ---------- Puls vor und nach der Uebung (2.15) ----------
+  // Statt eines eigenen Morgen-Checks (den macht das Koerper-Labor): 30 s Kamera-Puls vor dem
+  // Countdown und auf Wunsch auf der Zusammenfassung. record.puls = {pre, post}; Export nur Textzeile.
+  // Nicht bei Sessions mit Live-Puls und nicht im Finder. Ergebnis nur bei Signal >= MIN_Q.
+  var PC_SEC = +(new URLSearchParams(location.search).get('pcSec') || 30);
+  function pulseMeasure(onTick, onDone) {
+    var S = { t: [], r: [], g: [] }, cam = null, done = false, t0 = null, iv = 0;
+    var stop = function () { done = true; clearInterval(iv); if (cam) { cam.close(); cam = null; } };
+    Cam.open().then(function (c) {
+      if (done) { c.close(); return; }
+      cam = c;
+      c.onFrame = function (t, r, g) { if (t0 == null) t0 = t; S.t.push(t); S.r.push(r); S.g.push(g); };
+      iv = setInterval(function () {
+        if (done || t0 == null) return;
+        var t = S.t[S.t.length - 1], el = t - t0, p = el >= 10 ? bestPPG(S, Math.max(t0 + 1, t - 20), t) : null;
+        onTick(Math.max(0, Math.ceil(PC_SEC - el)), p);
+        if (el >= PC_SEC) {
+          var f = bestPPG(S, t0 + 3, t); stop();
+          onDone(f && f.quality >= MIN_Q ? { hr: Math.round(f.hr), q: Math.round(f.quality * 100) / 100 } : null);
+        }
+      }, 500);
+    }, function (e) { if (done) return; stop(); onDone(null, (e && e.name === 'NotAllowedError') ? 'Kamera nicht erlaubt' : 'Kamera nicht verfügbar'); });
+    return stop;
+  }
+  function pcLiveText(p) {
+    var light = !p ? 'bad' : p.quality >= GOOD_Q ? 'good' : p.quality >= MIN_Q ? 'warn' : 'bad';
+    return '<span class="qdot ' + light + '"></span>' + (!p ? 'Finger ruhig auf Kamera und Blitz legen' : 'Signal ' + (light === 'good' ? 'gut' : light === 'warn' ? 'brauchbar' : 'unruhig'));
+  }
+  function pcPreStart() {
+    var mine = session;
+    session.stage = 'pulsecheck'; sessionClass('stage-pulsecheck');
+    document.getElementById('pc-pre-num').textContent = '–';
+    document.getElementById('pc-pre-info').textContent = 'Kamera startet …';
+    session.pcStop = pulseMeasure(function (left, p) {
+      if (session !== mine) return;
+      document.getElementById('pc-pre-num').textContent = p && p.quality >= MIN_Q ? Math.round(p.hr) : '–';
+      document.getElementById('pc-pre-info').innerHTML = pcLiveText(p) + ' · noch ' + left + ' s';
+    }, function (res, err) {
+      if (session !== mine) return;
+      session.pcStop = null; session.pcPre = res;
+      if (!res) { document.getElementById('pc-pre-info').textContent = (err || 'Kein sauberes Signal') + ' – es geht ohne Puls weiter.'; setTimeout(function () { if (session === mine && session.stage === 'pulsecheck') preDone(); }, 1800); return; }
+      preDone();
+    });
+  }
+  document.getElementById('btn-pc-skip').addEventListener('click', function () {
+    if (!session || session.stage !== 'pulsecheck') return;
+    if (session.pcStop) session.pcStop();
+    session.pcStop = null; session.pcPre = null; preDone();
+  });
+  function pcSummaryText(pz) {
+    if (!pz || pz.pre == null) return '';
+    if (pz.post == null) return 'Vorher ' + pz.pre + '/min';
+    var d = pz.post - pz.pre;
+    return pz.pre + ' → ' + pz.post + '/min (' + (d < 0 ? '−' + (-d) : d > 0 ? '+' + d : '±0') + ')';
+  }
+  var pcPostStop = null;
+  function pcSummaryRender(record) {
+    var card = document.getElementById('summary-pc-card'), btn = document.getElementById('btn-pc-post');
+    if (pcPostStop) { pcPostStop(); pcPostStop = null; }
+    card.style.display = record.puls ? '' : 'none';
+    if (!record.puls) return;
+    document.getElementById('summary-pc-val').textContent = pcSummaryText(record.puls);
+    document.getElementById('summary-pc-info').textContent = record.puls.post == null ? 'Gleich nach der Übung messen, solange du noch ruhig sitzt.' : '';
+    btn.style.display = record.puls.post == null ? '' : 'none';
+    btn.disabled = false; btn.textContent = 'Nachher messen (' + PC_SEC + ' s)';
+    btn.onclick = function () {
+      btn.disabled = true;
+      pcPostStop = pulseMeasure(function (left, p) {
+        btn.textContent = (p && p.quality >= MIN_Q ? 'Puls ' + Math.round(p.hr) + ' · ' : '') + 'noch ' + left + ' s';
+        document.getElementById('summary-pc-info').innerHTML = pcLiveText(p);
+      }, function (res, err) {
+        pcPostStop = null;
+        if (!res) { btn.disabled = false; btn.textContent = 'Nochmal messen'; document.getElementById('summary-pc-info').textContent = (err || 'Kein sauberes Signal') + '.'; return; }
+        record.puls.post = res.hr; persistSessions();
+        pcSummaryRender(record);
+      });
+    };
+  }
   function checkinStats(list, now, days) {
     var by = {}, from = now - (days || 60) * 864e5;
     list.forEach(function (s) {
@@ -2000,7 +2108,7 @@
   function loop() {
     requestAnimationFrame(loop);
     if (state.screen === 'whsession' && wh) { if (!wh.pausedAt) whTick(); return; }
-    if (state.screen !== 'session' || !session || session.pausedAt || session.stage === 'checkin') return;
+    if (state.screen !== 'session' || !session || session.pausedAt || session.stage === 'checkin' || session.stage === 'pulsecheck') return;
     if (session.stage === 'ready') tickReady();
     else tickActive();
   }
@@ -3257,7 +3365,8 @@
           lines.push(hhmm(s.startedAt) + ' ' + techniqueLabel(s.techniqueId) + (s.rate ? ' (' + fmt1(s.rate) + '/min)' : '') + ': ' + (s.rate ? s.completedRounds + ' Atemzüge' : runden(s.completedRounds)) +
             (pu ? ', Puls-Schwankung ' + fmt1(pu.amp) + '/min' + (pu.coh != null ? ', Kohärenz ' + pu.coh + ' %' : '') : '') +
             (s.atem && s.atem.takt != null ? ', Atem-Sensor: Takt ' + s.atem.takt + ' %, geatmet ' + fmt1(s.atem.rate) + '/min' : '') +
-            (s.checkin && s.checkin.pre && s.checkin.post ? ', Anspannung ' + s.checkin.pre + '→' + s.checkin.post : '') + ' | ' + m + ' min');
+            (s.checkin && s.checkin.pre && s.checkin.post ? ', Anspannung ' + s.checkin.pre + '→' + s.checkin.post : '') +
+            (s.puls && s.puls.pre && s.puls.post ? ', Puls ' + s.puls.pre + '→' + s.puls.post : '') + ' | ' + m + ' min');
           if (s.atem && s.atem.takt != null) takts.push(s.atem.takt);
           parts.push(techniqueLabel(s.techniqueId) + ' ' + m + ' min');
           if (pu && pu.coh != null) cohs.push(pu.coh);
@@ -3631,6 +3740,7 @@
     document.getElementById('toggle-ticks').checked = !!settings.ticksOn;
     document.getElementById('toggle-quiet').checked = !!settings.quietMode;
     document.getElementById('toggle-checkin').checked = settings.checkinOn !== false;
+    document.getElementById('toggle-pulsecheck').checked = !!settings.pulseCheck;
     document.getElementById('toggle-motion').checked = !!settings.breathSensor;
     document.getElementById('toggle-reminder').checked = settings.reminderOn;
     document.getElementById('reminder-time').value = settings.reminderTime;
@@ -3650,6 +3760,7 @@
   document.getElementById('toggle-ticks').addEventListener('change', function (e) { settings.ticksOn = e.target.checked; persistSettings(); });
   document.getElementById('toggle-quiet').addEventListener('change', function (e) { settings.quietMode = e.target.checked; persistSettings(); });
   document.getElementById('toggle-checkin').addEventListener('change', function (e) { settings.checkinOn = e.target.checked; persistSettings(); });
+  document.getElementById('toggle-pulsecheck').addEventListener('change', function (e) { settings.pulseCheck = e.target.checked; persistSettings(); });
   document.getElementById('toggle-motion').addEventListener('change', function (e) {
     settings.breathSensor = e.target.checked;
     persistSettings();
@@ -3759,6 +3870,7 @@
     document.getElementById('summary-rounds').textContent = record.completedRounds + ' / ' + record.plannedRounds;
     document.getElementById('summary-duration').textContent = formatDurationLong(sessionDurMs(record) / 1000);
     document.getElementById('feedback-result').textContent = '';
+    pcSummaryRender(record);
     var ci = document.getElementById('summary-checkin-card');
     ci.style.display = record.checkin && record.checkin.pre ? '' : 'none';
     document.getElementById('checkin-result').textContent = '';
@@ -4010,6 +4122,7 @@
     bolts = [{ at: tn - 864e5, s: 30 }, { at: tn - 2000, s: 22 }, { at: tn - 1000, s: 28 }];
     var hsB = heroStats(dayKey(tn)); bolts = bSave;
     T('BOLT: zweite Messung am Tag - Hinweis auf Tageswert, Heute-Karte zeigt die letzte', bT === 2 && bNote.indexOf('(22 s)') > 0 && bNote1 === '' && hsB.bolt === 28 && hsB.boltToday, bNote);
+    T('Puls vorher/nachher: Text', pcSummaryText({ pre: 72, post: 64 }) === '72 → 64/min (−8)' && pcSummaryText({ pre: 70 }) === 'Vorher 70/min' && pcSummaryText({ pre: 70, post: 70 }).indexOf('±0') > 0 && pcSummaryText(null) === '');
     console.log('Resonanz-Selbsttest: ' + ok + ' OK, ' + fail + ' Fehler');
     return { ok: ok, fail: fail };
   };
