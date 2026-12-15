@@ -261,6 +261,17 @@ BOLT-Karte die letzte Messung (`boltLast`), die Karte nennt alle des Tages
 ("Heute 10 s → 22 s. Tageswert ist die erste Messung"). Tageswert für Trend,
 Verlauf und Export bleibt die erste Messung (`boltDaily`). Selbsttest 43/43.
 
+**v2.15 (code 28, 2026-12-15) - Puls vor und nach der Übung**
+Statt eines eigenen Morgen-Checks (Puls/HRV am Morgen misst schon das
+Körper-Labor, Daniels Entscheidung): Einstellung "Puls vor und nach der
+Übung" (`settings.pulseCheck`, Standard aus). Nach dem Check-in 30 s
+Kamera-Puls (Stage `pulsecheck`, `pulseMeasure`, `PC_SEC`, im Browser
+`?pcSec=16`), die Zeit der Übung beginnt erst danach; auf der
+Zusammenfassung "Nachher messen". Ergebnis nur bei Signal ≥ `MIN_Q`.
+`record.puls = {pre, post}`; Export nur im Text ", Puls 72→64", JSON
+unverändert. Nicht bei Sessions mit Live-Puls und nicht im Finder.
+Selbsttest 44/44; Ablauf mit Kamera-Attrappe im Browser durchgespielt.
+
 Früherer Stand (v1.x bis 2.0):
 
 **Stage 1** (device-getestet auf dem Pixel 11 Pro, Feedback eingearbeitet):
