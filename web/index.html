@@ -2953,9 +2953,12 @@
     var k = dayKey(Date.now());
     return bolts.filter(function (b) { return dayKey(b.at) === k; }).sort(function (a, b) { return a.at - b.at; });
   }
+  function boltLast() {
+    return bolts.reduce(function (m, b) { return !m || b.at >= m.at ? b : m; }, null);
+  }
   function boltFirstNote() {
     var t = boltToday();
-    return t.length > 1 ? '<p class="subtitle" style="text-align:center;margin:0 0 10px"><strong>Für heute zählt deine erste Messung (' + t[0].s + ' s).</strong> Wer mehrmals misst, gewöhnt sich an den Reiz und kommt länger aus; diese Messung steht nur im Verlauf.</p>' : '';
+    return t.length > 1 ? '<p class="subtitle" style="text-align:center;margin:0 0 10px">Die Startseite zeigt diese Messung. <strong>Als Tageswert für Trend und Export zählt die erste von heute (' + t[0].s + ' s)</strong>, weil man sich beim wiederholten Messen an den Reiz gewöhnt und länger auskommt.</p>' : '';
   }
   function boltBand(s) { return s < 10 ? 'sehr niedrig' : s < 20 ? 'niedrig' : s < 30 ? 'mittel' : s < 40 ? 'gut' : 'sehr gut'; }
   /** Schnitt der letzten 7 Tage gegen die 7 davor (je mindestens 3 Tageswerte). */
@@ -2986,12 +2989,17 @@
     return s + '</svg>';
   }
   function boltHome() {
-    var daily = boltDaily(bolts), last = daily[daily.length - 1], today = dayKey(Date.now());
-    document.getElementById('tc-bolt-last').textContent = last ? last.s + ' s' : '≈ 2:00';
+    var daily = boltDaily(bolts), last = daily[daily.length - 1], today = dayKey(Date.now()), bt = boltToday();
+    document.getElementById('tc-bolt-last').textContent = last ? boltLast().s + ' s' : '≈ 2:00';
+    if (bt.length > 1) {
+      document.getElementById('tc-desc-bolt').textContent = 'Heute ' + bt.map(function (b) { return b.s + ' s'; }).join(' → ') +
+        '. Tageswert ist die erste Messung (' + bt[0].s + ' s, ' + boltBand(bt[0].s) + ')' +
+        (boltTrendText(boltTrend(daily, today)) ? ' · ' + boltTrendText(boltTrend(daily, today)) : '') + '.';
+      return;
+    }
     document.getElementById('tc-desc-bolt').textContent = !last
       ? 'Wie lange kommst du nach normalem Ausatmen ohne Atemdrang aus? Ein Morgenwert, der zeigt, ob dein Atemtraining wirkt.'
       : (last.day === today ? 'Heute ' : 'Zuletzt ' + last.day.slice(8, 10) + '.' + last.day.slice(5, 7) + '.: ') + last.s + ' s (' + boltBand(last.s) + ')' +
-        (last.day === today && boltToday().length > 1 ? ', erste Messung; danach ' + boltToday().slice(1).map(function (b) { return b.s + ' s'; }).join(', ') : '') +
         (boltTrendText(boltTrend(daily, today)) ? ' · ' + boltTrendText(boltTrend(daily, today)) : '') + '.';
   }
   var boltSt = { step: 'intro', timer: 0 };
@@ -3453,14 +3461,15 @@
   // ---------- Startseite: Heute-Karte und zuklappbare Uebungen (Design-Pilot, seit v2.9) ----------
   var MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
   var WEEKDAYS_LONG = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
-  /** Zahlen fuer die Heute-Karte (rein): Serie, Minuten heute, letzter BOLT-Tageswert. */
+  /** Zahlen fuer die Heute-Karte (rein): Serie, Minuten heute, letzte BOLT-Messung (2.14: die letzte, nicht der Tageswert -
+      Daniel erwartet nach einer zweiten Messung den neuen Wert; Trend und Export bleiben bei der ersten des Tages). */
   function heroStats(k) {
     var min = 0;
     sessions.forEach(function (x) { if (dayKey(x.endedAt) === k) min += sessionDurMs(x) / 60000; });
     apn.runs.forEach(function (x) { if (dayKey(x.end) === k) min += (x.end - x.at) / 60000; });
     whSessions.forEach(function (x) { if (dayKey(x.endedAt) === k) min += whDurationMs(x) / 60000; });
-    var bd = boltDaily(bolts), lb = bd[bd.length - 1];
-    return { streak: currentStreak(), min: Math.round(min), bolt: lb ? lb.s : null, boltToday: !!lb && lb.day === k };
+    var lb = boltLast();
+    return { streak: currentStreak(), min: Math.round(min), bolt: lb ? lb.s : null, boltToday: !!lb && dayKey(lb.at) === k };
   }
   function heroTechnique() {
     var id = settings.lastTechniqueId;
@@ -3998,7 +4007,9 @@
     bolts = [{ at: tn - 1000, s: 22 }];
     var bNote1 = boltFirstNote();
     bolts = bSave;
-    T('BOLT: zweite Messung am Tag zeigt, dass die erste zaehlt', bT === 2 && bNote.indexOf('(22 s)') > 0 && bNote1 === '', bNote);
+    bolts = [{ at: tn - 864e5, s: 30 }, { at: tn - 2000, s: 22 }, { at: tn - 1000, s: 28 }];
+    var hsB = heroStats(dayKey(tn)); bolts = bSave;
+    T('BOLT: zweite Messung am Tag - Hinweis auf Tageswert, Heute-Karte zeigt die letzte', bT === 2 && bNote.indexOf('(22 s)') > 0 && bNote1 === '' && hsB.bolt === 28 && hsB.boltToday, bNote);
     console.log('Resonanz-Selbsttest: ' + ok + ' OK, ' + fail + ' Fehler');
     return { ok: ok, fail: fail };
   };

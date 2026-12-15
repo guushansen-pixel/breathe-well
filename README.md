@@ -254,6 +254,13 @@ Selbsttest 42/42, Abläufe im Browser durchgespielt; am Gerät offen.
 Selbsttest 43/43; Wim-Hof-Pause (Knopf und Verlassen), BOLT-Texte und
 Streifen im Browser geprüft; am Gerät offen.
 
+**v2.14 (code 27, 2026-12-15) - BOLT auf der Startseite**
+Gerätetest 2.13: Wim-Hof-Pause und Statusleiste ok, aber die Startseite blieb
+nach einer zweiten BOLT-Messung beim ersten Wert. Jetzt zeigen Heute-Karte und
+BOLT-Karte die letzte Messung (`boltLast`), die Karte nennt alle des Tages
+("Heute 10 s → 22 s. Tageswert ist die erste Messung"). Tageswert für Trend,
+Verlauf und Export bleibt die erste Messung (`boltDaily`). Selbsttest 43/43.
+
 Früherer Stand (v1.x bis 2.0):
 
 **Stage 1** (device-getestet auf dem Pixel 11 Pro, Feedback eingearbeitet):
