@@ -400,7 +400,8 @@
   /* Pause (2.11) */
   .paused-note { display: none; position: absolute; left: 0; right: 0; bottom: calc(48px + var(--sab)); text-align: center; color: rgba(255,255,255,0.9); font-size: 1.05em; }
   #screen-session.paused .session-view, #screen-session.paused .pulse-panel { opacity: 0.3; }
-  #screen-session.paused .paused-note { display: block; }
+  #screen-session.paused .paused-note, #screen-whsession.paused .paused-note { display: block; }
+  #screen-whsession.paused .session-view { opacity: 0.3; }
   .safety-card ul { margin: 6px 0 10px; padding-left: 20px; }
   .safety-card li { margin-bottom: 4px; }
   /* Ruhemodus (2.12): schwarzer Schleier ueber der Session, Tippen zeigt kurz alles */
@@ -424,6 +425,13 @@
   #view-checkin .scale-row button { background: rgba(255,255,255,0.12); color: #fff; border: none; }
   .scale-ends { display: flex; justify-content: space-between; max-width: 280px; margin: 0 auto; font-size: 0.8em; opacity: 0.7; }
   .scale-row button.picked { background: var(--accent2) !important; color: var(--on-accent, #fff) !important; }
+  /* 2.13 (Geraetetest): beim Scrollen lief der Inhalt unter die durchsichtige Statusleiste und
+     ueberdeckte Uhrzeit/Akku. Fester Streifen in Hoehe der Statusleiste; hell in Petrol, damit
+     die weissen Symbole lesbar bleiben. Nicht in den Sessions (eigener Hintergrund, kein Scrollen). */
+  body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: var(--sat); z-index: 40; pointer-events: none;
+    background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+  html[data-theme="light"] body::before { background: var(--accent); }
+  body:has(#screen-session.active, #screen-whsession.active)::before { display: none; }
 </style>
 </head>
 <body>
@@ -1016,8 +1024,10 @@
   <div id="screen-whsession" class="screen phase-ready">
     <div class="session-top">
       <button id="btn-wh-cancel">✕ Abbrechen</button>
+      <button id="btn-wh-pause">Pause</button>
       <span class="round-indicator" id="wh-round-indicator"></span>
     </div>
+    <div class="paused-note">Pausiert &ndash; weiter mit &bdquo;Weiter&ldquo;</div>
 
     <div id="wh-view-ready" class="session-view">
       <div class="phase-title">Runde <span id="wh-ready-round-num">1</span> beginnt</div>
@@ -1403,6 +1413,7 @@
   }
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'hidden' && state.screen === 'session' && session) sessionPause();
+    if (document.visibilityState === 'hidden' && state.screen === 'whsession' && wh) whPause();
     if (document.visibilityState === 'visible' &&
         ((state.screen === 'session' && session) || (state.screen === 'whsession' && wh))) {
       requestWakeLock();
@@ -1988,7 +1999,7 @@
   // ---------- Session render loop ----------
   function loop() {
     requestAnimationFrame(loop);
-    if (state.screen === 'whsession' && wh) { whTick(); return; }
+    if (state.screen === 'whsession' && wh) { if (!wh.pausedAt) whTick(); return; }
     if (state.screen !== 'session' || !session || session.pausedAt || session.stage === 'checkin') return;
     if (session.stage === 'ready') tickReady();
     else tickActive();
@@ -2555,7 +2566,8 @@
   var WH_EXHALE_GAP_MS = 2500;
   function whElapsed() { return (Date.now() - wh.phaseStartEpoch) * FAST; }
   function whSetPhaseClass(phase) {
-    document.getElementById('screen-whsession').className = 'screen active phase-' + phase;
+    document.getElementById('screen-whsession').className = 'screen active phase-' + phase + (wh && wh.pausedAt ? ' paused' : '');
+    if (wh) document.getElementById('btn-wh-pause').style.visibility = phase === 'retention' ? 'hidden' : '';
   }
 
   function whStart() {
@@ -2566,12 +2578,13 @@
         inhaleMs: whSettings.inhaleMs, exhaleMs: whSettings.exhaleMs, recoveryHoldSec: whSettings.recoveryHoldSec
       },
       startedAt: Date.now(), roundIndex: 0, phase: 'ready', phaseStartEpoch: Date.now(),
-      breathIndex: -1, breathSubPhase: null, retentionStartEpoch: 0, rounds: [],
+      breathIndex: -1, breathSubPhase: null, retentionStartEpoch: 0, rounds: [], pausedAt: null, pausedMs: 0,
       _lastRetentionSecShown: null, _lastRecoveryTickSec: null
     };
     audioInit();
     requestWakeLock();
     document.getElementById('screen-whsession').className = 'screen phase-ready';
+    whPauseUi();
     document.getElementById('wh-ready-round-num').textContent = '1';
     showScreen('whsession');
     whRenderRoundIndicator();
@@ -2705,7 +2718,7 @@
       config: wh.config, rounds: wh.rounds,
       avgRetentionMs: Math.round(mean(retentions)),
       longestRetentionMs: Math.max.apply(null, retentions.concat([0])),
-      totalDurationMs: endedAt - wh.startedAt
+      totalDurationMs: endedAt - wh.startedAt - wh.pausedMs
     };
     whSessions.push(record);
     persistWhSessions();
@@ -2718,19 +2731,45 @@
   }
 
   function whCancel() {
+    if (!wh) return;
+    var wasPaused = !!wh.pausedAt;
+    whPause();
     confirmDialog('Session wirklich abbrechen? Der Fortschritt wird nicht gespeichert.', function () {
       releaseWakeLock();
       wh = null;
       goHome();
-    });
+    }, function () { if (!wasPaused) whResume(); });
+  }
+  // Pause (2.13, Geraetetest): wie bei den Techniken per Knopf, im Abbrechen-Dialog und beim
+  // Verlassen der App. Nicht im Atem-Halt: dessen Zeit ist echte Zeit (Ende per Tippen), sie
+  // anzuhalten wuerde den Hold verfaelschen. Weiter nur per Knopf.
+  function whPause() {
+    if (!wh || wh.pausedAt || wh.phase === 'retention') return;
+    wh.pausedAt = Date.now();
+    whPauseUi();
+  }
+  function whResume() {
+    if (!wh || !wh.pausedAt) return;
+    var d = Date.now() - wh.pausedAt;
+    wh.pausedAt = null; wh.pausedMs += d; wh.phaseStartEpoch += d;
+    requestWakeLock();
+    if (audioCtx && audioCtx.state !== 'running') { try { audioCtx.resume(); } catch (e) {} }
+    whPauseUi();
+  }
+  function whPauseUi() {
+    var p = !!(wh && wh.pausedAt), btn = document.getElementById('btn-wh-pause');
+    btn.textContent = p ? '▶ Weiter' : 'Pause';
+    btn.style.visibility = wh && wh.phase === 'retention' ? 'hidden' : '';
+    document.getElementById('screen-whsession').classList.toggle('paused', p);
   }
 
   document.getElementById('screen-whsession').addEventListener('click', function (e) {
-    if (!wh || e.target.closest('#btn-wh-cancel')) return;
+    if (!wh || e.target.closest('#btn-wh-cancel, #btn-wh-pause') || wh.pausedAt) return;
     if (wh.phase === 'retention') { whEndRetention(); return; }
     if (wh.phase === 'breathing' && (wh.breathIndex + 1) >= whSkipThreshold(wh.config)) whBeginRetention();
   });
   document.getElementById('btn-wh-cancel').addEventListener('click', whCancel);
+  document.getElementById('btn-wh-pause').addEventListener('click', function () { if (!wh) return; if (wh.pausedAt) whResume(); else whPause(); });
 
   // --- Summary ---
   function whRenderSummary(record, newBadges) {
@@ -2908,6 +2947,16 @@
     list.slice().sort(function (a, b) { return a.at - b.at; }).forEach(function (b) { var k = dayKey(b.at); if (!by[k]) by[k] = { day: k, s: b.s, at: b.at }; });
     return Object.keys(by).sort().map(function (k) { return by[k]; });
   }
+  // Geraetetest 2.12: eine zweite Messung am selben Tag aenderte die Startseite nicht - gewollt
+  // (Tageswert = erste Messung, Wiederholen verlaengert die Zeit durch Gewoehnung), jetzt aber sichtbar.
+  function boltToday() {
+    var k = dayKey(Date.now());
+    return bolts.filter(function (b) { return dayKey(b.at) === k; }).sort(function (a, b) { return a.at - b.at; });
+  }
+  function boltFirstNote() {
+    var t = boltToday();
+    return t.length > 1 ? '<p class="subtitle" style="text-align:center;margin:0 0 10px"><strong>Für heute zählt deine erste Messung (' + t[0].s + ' s).</strong> Wer mehrmals misst, gewöhnt sich an den Reiz und kommt länger aus; diese Messung steht nur im Verlauf.</p>' : '';
+  }
   function boltBand(s) { return s < 10 ? 'sehr niedrig' : s < 20 ? 'niedrig' : s < 30 ? 'mittel' : s < 40 ? 'gut' : 'sehr gut'; }
   /** Schnitt der letzten 7 Tage gegen die 7 davor (je mindestens 3 Tageswerte). */
   function boltTrend(daily, todayKey) {
@@ -2942,6 +2991,7 @@
     document.getElementById('tc-desc-bolt').textContent = !last
       ? 'Wie lange kommst du nach normalem Ausatmen ohne Atemdrang aus? Ein Morgenwert, der zeigt, ob dein Atemtraining wirkt.'
       : (last.day === today ? 'Heute ' : 'Zuletzt ' + last.day.slice(8, 10) + '.' + last.day.slice(5, 7) + '.: ') + last.s + ' s (' + boltBand(last.s) + ')' +
+        (last.day === today && boltToday().length > 1 ? ', erste Messung; danach ' + boltToday().slice(1).map(function (b) { return b.s + ' s'; }).join(', ') : '') +
         (boltTrendText(boltTrend(daily, today)) ? ' · ' + boltTrendText(boltTrend(daily, today)) : '') + '.';
   }
   var boltSt = { step: 'intro', timer: 0 };
@@ -2961,6 +3011,7 @@
       h = s == null ? '<p style="text-align:center;margin-top:0">Unter ' + BOLT_MIN + ' Sekunden – vermutlich zu früh getippt. Nicht gespeichert.</p><button class="primary" data-bolt="ready">Noch einmal</button>'
         : '<div class="setting-label" style="text-align:center">Dein BOLT</div><div class="cold-clock" style="color:var(--accent2)">' + s + ' s</div>' +
           '<p class="subtitle" style="text-align:center;margin:0 0 10px">Richtwert: ' + boltBand(s) + '. Musstest du danach tief Luft holen, war es zu lang – beim nächsten Mal früher stoppen.</p>' +
+          boltFirstNote() +
           '<button class="secondary" data-bolt="undo">Verwerfen</button>';
     }
     m.innerHTML = h;
@@ -3941,6 +3992,13 @@
     var cdl = cohDaily([{ techniqueId: 'resonance', endedAt: D('2026-12-10', 8), pulse: { coh: 60, q: 0.9 } }, { techniqueId: 'resonance', endedAt: D('2026-12-10', 20), pulse: { coh: 80, q: 0.9 } }, { techniqueId: 'resonance', endedAt: D('2026-12-02', 8), pulse: { coh: 40, q: 0.9 } }, { techniqueId: 'resonance', endedAt: D('2026-12-11', 8), pulse: { coh: 99, q: 0.3 } }]);
     var ctr = cohTrend(cdl, '2026-12-12');
     T('Kohaerenz: Tageswert, schlechtes Signal zaehlt nicht, Trend 7 gegen 7', cdl.length === 2 && cdl[1].s === 70 && ctr.now === 70 && ctr.before === 40, cdl);
+    var bSave = bolts, tn = Date.now();
+    bolts = [{ at: tn - 864e5, s: 30 }, { at: tn - 2000, s: 22 }, { at: tn - 1000, s: 28 }];
+    var bNote = boltFirstNote(), bT = boltToday().length;
+    bolts = [{ at: tn - 1000, s: 22 }];
+    var bNote1 = boltFirstNote();
+    bolts = bSave;
+    T('BOLT: zweite Messung am Tag zeigt, dass die erste zaehlt', bT === 2 && bNote.indexOf('(22 s)') > 0 && bNote1 === '', bNote);
     console.log('Resonanz-Selbsttest: ' + ok + ' OK, ' + fail + ' Fehler');
     return { ok: ok, fail: fail };
   };

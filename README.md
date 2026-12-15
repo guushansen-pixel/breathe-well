@@ -239,6 +239,21 @@ Selbsttest 37/37, im Browser durchgespielt; am Gerät offen.
 - Fix: `renderHome` stolperte über Karten ohne "Zuletzt"-Marke.
 Selbsttest 42/42, Abläufe im Browser durchgespielt; am Gerät offen.
 
+**v2.13 (code 26, 2026-12-15) - Fixes aus dem Gerätetest 2.12**
+- **Wim Hof pausiert jetzt** wie die Techniken: Knopf "Pause"/"▶ Weiter",
+  automatisch beim Verlassen der App (Bildschirm aus) und im
+  Abbrechen-Dialog (`whPause`/`whResume`, `wh.pausedMs` geht nicht in
+  `totalDurationMs` ein). Nicht im Atem-Halt: dessen Zeit ist echte Zeit.
+- **BOLT, zweite Messung am Tag**: Tageswert bleibt die erste Messung
+  (Gewöhnung macht spätere Messungen länger), aber die Auswertung sagt es
+  jetzt (`boltFirstNote`), und die Startkarte nennt die späteren Werte
+  ("erste Messung; danach 28 s").
+- **Statusleiste**: fester Streifen in Höhe der Statusleiste (`body::before`,
+  hell in Petrol), damit gescrollter Inhalt nicht mehr unter Uhrzeit/Akku
+  läuft. Nicht in den Sessions.
+Selbsttest 43/43; Wim-Hof-Pause (Knopf und Verlassen), BOLT-Texte und
+Streifen im Browser geprüft; am Gerät offen.
+
 Früherer Stand (v1.x bis 2.0):
 
 **Stage 1** (device-getestet auf dem Pixel 11 Pro, Feedback eingearbeitet):
