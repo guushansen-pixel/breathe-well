@@ -140,3 +140,5 @@ v2.13 (code 26, 2026-12-15): Fixes aus dem Geraetetest 2.12: Wim-Hof-Pause (Knop
 v2.14 (code 27, 2026-12-15): Startseite (Heute-Karte, BOLT-Karte) zeigt die letzte BOLT-Messung (`boltLast`) und alle des Tages; Tageswert fuer Trend/Export bleibt die erste. Geraetetest 2.13: Wim-Hof-Pause und Statusleiste ok.
 
 v2.15 (code 28, 2026-12-15): Puls vor und nach der Uebung statt Morgen-Check (Daniels Entscheidung, Morgen-Puls/HRV macht das Koerper-Labor). `settings.pulseCheck`, Stage `pulsecheck`, `record.puls = {pre, post}`, Export nur Textzeile. Selbsttest 44/44; am Geraet offen.
+
+v2.16 (code 29, 2026-12-16): Pulsmessung: Pause/Abbrechen-Dialog stoppt die Vorher-Messung (Weiter misst neu), 30 s zaehlen erst ab erkanntem Puls (`PC_WAIT` 45 s). Geraetetest 2.15 mit Finger ok (69 → 69).

@@ -1838,6 +1838,8 @@
   function sessionPause() {
     if (!session || session.pausedAt) return;
     session.pausedAt = Date.now();
+    // Pulsmessung vorher (2.16, Geraetetest): bei Pause/Abbrechen-Dialog Kamera aus, nach Weiter neu messen.
+    if (session.stage === 'pulsecheck' && session.pcStop) { session.pcStop(); session.pcStop = null; }
     sessionPauseUi();
   }
   function sessionResume() {
@@ -1851,6 +1853,7 @@
     requestWakeLock();
     if (audioCtx && audioCtx.state !== 'running') { try { audioCtx.resume(); } catch (e) {} }
     sessionPauseUi();
+    if (session.stage === 'pulsecheck' && !session.pcStop) pcPreStart();
   }
   function sessionPauseUi() {
     var p = !!(session && session.pausedAt);
@@ -1909,9 +1912,11 @@
   // Statt eines eigenen Morgen-Checks (den macht das Koerper-Labor): 30 s Kamera-Puls vor dem
   // Countdown und auf Wunsch auf der Zusammenfassung. record.puls = {pre, post}; Export nur Textzeile.
   // Nicht bei Sessions mit Live-Puls und nicht im Finder. Ergebnis nur bei Signal >= MIN_Q.
-  var PC_SEC = +(new URLSearchParams(location.search).get('pcSec') || 30);
+  var PC_SEC = +(new URLSearchParams(location.search).get('pcSec') || 30), PC_WAIT = 45;
   function pulseMeasure(onTick, onDone) {
-    var S = { t: [], r: [], g: [] }, cam = null, done = false, t0 = null, iv = 0;
+    // Die 30 s zaehlen erst, wenn ein brauchbares Signal da ist (Geraetetest 2.15: sonst gingen die
+    // Sekunden bis zum Auflegen ab). Kommt binnen PC_WAIT kein Signal, endet die Messung ohne Wert.
+    var S = { t: [], r: [], g: [] }, cam = null, done = false, t0 = null, tGo = null, iv = 0;
     var stop = function () { done = true; clearInterval(iv); if (cam) { cam.close(); cam = null; } };
     Cam.open().then(function (c) {
       if (done) { c.close(); return; }
@@ -1919,10 +1924,18 @@
       c.onFrame = function (t, r, g) { if (t0 == null) t0 = t; S.t.push(t); S.r.push(r); S.g.push(g); };
       iv = setInterval(function () {
         if (done || t0 == null) return;
-        var t = S.t[S.t.length - 1], el = t - t0, p = el >= 10 ? bestPPG(S, Math.max(t0 + 1, t - 20), t) : null;
+        var t = S.t[S.t.length - 1], p = null;
+        if (tGo == null) {
+          var q = t - t0 >= 8 ? bestPPG(S, t - 8, t) : null;
+          if (q && q.quality >= MIN_Q) tGo = t - 8;
+          else if (t - t0 >= PC_WAIT) { stop(); onDone(null); return; }
+          onTick(null, null);
+          if (tGo == null) return;
+        }
+        var el = t - tGo; p = bestPPG(S, Math.max(tGo, t - 20), t);
         onTick(Math.max(0, Math.ceil(PC_SEC - el)), p);
         if (el >= PC_SEC) {
-          var f = bestPPG(S, t0 + 3, t); stop();
+          var f = bestPPG(S, tGo, t); stop();
           onDone(f && f.quality >= MIN_Q ? { hr: Math.round(f.hr), q: Math.round(f.quality * 100) / 100 } : null);
         }
       }, 500);
@@ -1941,11 +1954,11 @@
     session.pcStop = pulseMeasure(function (left, p) {
       if (session !== mine) return;
       document.getElementById('pc-pre-num').textContent = p && p.quality >= MIN_Q ? Math.round(p.hr) : '–';
-      document.getElementById('pc-pre-info').innerHTML = pcLiveText(p) + ' · noch ' + left + ' s';
+      document.getElementById('pc-pre-info').innerHTML = left == null ? 'Finger auflegen – die Messung beginnt, sobald der Puls erkannt ist' : pcLiveText(p) + ' · noch ' + left + ' s';
     }, function (res, err) {
       if (session !== mine) return;
       session.pcStop = null; session.pcPre = res;
-      if (!res) { document.getElementById('pc-pre-info').textContent = (err || 'Kein sauberes Signal') + ' – es geht ohne Puls weiter.'; setTimeout(function () { if (session === mine && session.stage === 'pulsecheck') preDone(); }, 1800); return; }
+      if (!res) { document.getElementById('pc-pre-info').textContent = (err || 'Kein sauberes Signal') + ' – es geht ohne Puls weiter.'; setTimeout(function () { if (session === mine && session.stage === 'pulsecheck' && !session.pausedAt) preDone(); }, 1800); return; }
       preDone();
     });
   }
@@ -1973,8 +1986,8 @@
     btn.onclick = function () {
       btn.disabled = true;
       pcPostStop = pulseMeasure(function (left, p) {
-        btn.textContent = (p && p.quality >= MIN_Q ? 'Puls ' + Math.round(p.hr) + ' · ' : '') + 'noch ' + left + ' s';
-        document.getElementById('summary-pc-info').innerHTML = pcLiveText(p);
+        btn.textContent = left == null ? 'Finger auflegen …' : (p && p.quality >= MIN_Q ? 'Puls ' + Math.round(p.hr) + ' · ' : '') + 'noch ' + left + ' s';
+        document.getElementById('summary-pc-info').innerHTML = left == null ? 'Die Messung beginnt, sobald der Puls erkannt ist.' : pcLiveText(p);
       }, function (res, err) {
         pcPostStop = null;
         if (!res) { btn.disabled = false; btn.textContent = 'Nochmal messen'; document.getElementById('summary-pc-info').textContent = (err || 'Kein sauberes Signal') + '.'; return; }
