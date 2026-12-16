@@ -272,6 +272,14 @@ Zusammenfassung "Nachher messen". Ergebnis nur bei Signal ≥ `MIN_Q`.
 unverändert. Nicht bei Sessions mit Live-Puls und nicht im Finder.
 Selbsttest 44/44; Ablauf mit Kamera-Attrappe im Browser durchgespielt.
 
+**v2.16 (code 29, 2026-12-16) - Fix Pulsmessung**
+Gerätetest 2.15 am Pixel: Messung mit Finger ok (69 → 69/min), kein Signal,
+Überspringen und Abbrechen ok, Kamera wird freigegeben. Fehler: im
+Abbrechen-Dialog (und bei Pause) lief die Vorher-Messung weiter. Jetzt stoppt
+Pause die Kamera, "Weiter" misst neu. Außerdem zählen die 30 s erst, wenn ein
+brauchbares Signal da ist (`tGo`); ohne Signal nach `PC_WAIT` (45 s) geht es
+ohne Puls weiter. Selbsttest 44/44, Pause/Weiter mit Attrappe geprüft.
+
 Früherer Stand (v1.x bis 2.0):
 
 **Stage 1** (device-getestet auf dem Pixel 11 Pro, Feedback eingearbeitet):
