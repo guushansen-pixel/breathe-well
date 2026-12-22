@@ -280,6 +280,30 @@ Pause die Kamera, "Weiter" misst neu. Außerdem zählen die 30 s erst, wenn ein
 brauchbares Signal da ist (`tGo`); ohne Signal nach `PC_WAIT` (45 s) geht es
 ohne Puls weiter. Selbsttest 44/44, Pause/Weiter mit Attrappe geprüft.
 
+**v2.17 (code 30, 2026-12-22) - Code-Durchsicht**
+Alle Punkte vor der Änderung im Browser nachgestellt, danach geprüft:
+- **Resonanz-Finder hing nach App-Wechsel fest**: er pausierte, hatte aber
+  keinen Weiter-Knopf. Jetzt erscheint "Weiter", und die laufende Stufe
+  beginnt von vorn (Einschwingen).
+- **Kamera und Blitz** gehen bei jeder Pause aus, ebenso wenn man die
+  Nachher-Messung mit "Fertig", Zurück oder App-Wechsel verlässt.
+- **Session-Uhr** (`sessS`, `session.skipS`): Takt, Puls und Atem-Sensor
+  rechnen ohne Pausen, eine Pause verfälscht die Auswertung nicht mehr.
+- **Check-in/Puls vorher**: App-Wechsel oder Pause davor verlängerten den
+  Countdown um die Wartezeit und kürzten die gespeicherte Dauer.
+- **Apnoe**: Töne kamen nur, wenn vorher eine andere Übung lief (`audioInit`
+  fehlte). Im Hintergrund steht die Tabelle still, ein laufender Halt zählt
+  als nicht gehalten (`apnAway`/`apnBack`). Apnoe steht jetzt im Verlauf.
+- **Zurück** schließt einen offenen Dialog oder den Export, ohne die Seite zu
+  verlassen.
+- **Startseite** rechnet bei Rückkehr in die App neu (nach Mitternacht stand
+  dort noch der Vortag); ein Programm-Start in der Zukunft stürzt nicht ab.
+- **HealthLog** bekommt den Export sofort beim Verlassen der App.
+- **Akku**: die Animationsschleife läuft nur noch während einer Session.
+- Kleines: Doppeltipp beendet den Wim-Hof-Halt nicht (1 s Sperre), "1 Tag",
+  "1 Runde", "< 1 Min", Seiten öffnen oben.
+Export-Format und Datenmodell unverändert. Selbsttest 46/46; am Gerät offen.
+
 Früherer Stand (v1.x bis 2.0):
 
 **Stage 1** (device-getestet auf dem Pixel 11 Pro, Feedback eingearbeitet):
@@ -436,32 +460,15 @@ Home-Karten-Stepper/der Custom-Editor schon bedienen.
 Kategorien geschlossen, die trotz Stage 2/2b noch fehlten (Kühlung,
 stimmlicher Spannungslöser).
 
-## Kurse/Programme (Stage 5) - Brainstorm, noch nicht gebaut
+## Kurse/Programme
 
-Ideen für spätere geführte Mehrtages-/Mehr-Techniken-Programme, gesammelt
-aber bewusst noch nicht implementiert:
-
-- **Struktur**: ein Programm ist eine Sequenz aus mehreren Technik-Sessions
-  (ggf. über mehrere Tage), keine neue Zeit-Engine - jede Etappe ist einfach
-  ein Aufruf von `resolveTechnique(id)` mit bestimmten Rundenzahlen,
-  hintereinander statt einzeln vom Nutzer gestartet.
-- **Kandidaten für Programme**: "5 Minuten Reset" (Physiological Sigh →
-  Verlängertes Ausatmen), "Einschlafroutine" (Coherent → 4-7-8),
-  "Energie-Kickstart" (Bellows Breath → Box Breathing), "7-Tage-Einstieg"
-  (jeden Tag eine andere Technik, baut auf dem bestehenden Streak-System
-  auf statt es zu ersetzen).
-- **Fortschritt**: ein Programm-Fortschritt ist nur eine abgeleitete Sicht
-  auf `breathewell.sessions.v1` (welche Etappen wurden an welchem Tag
-  abgeschlossen) - kein separates Datenmodell nötig, dieselbe Konvention wie
-  bei Streak/History.
-- **Offene Frage für später**: ob Programme optionale Sprachführung
-  brauchen (dann erst nach Stage "Audio" sinnvoll) oder rein mit Text/Visuals
-  auskommen wie der Rest der App.
+Seit v2.12 gebaut (`PROGRAMS`, siehe "Aktueller Stand"). Noch offene Idee:
+kurze Ketten aus mehreren Techniken in einer Sitzung, zum Beispiel "5 Minuten
+Reset" (Physiological Sigh → Verlängertes Ausatmen) oder "Einschlafroutine"
+(Coherent → 4-7-8).
 
 ## Bewusst zurückgestellt
 
 Gesprochene Sprachführung (Audio-Cues sind seit Stage 7 drin, echte
-Stimmaufnahmen wären ein eigener, viel größerer Schritt), geführte
-Programme/Kurse (siehe Brainstorm oben; laut App-Vergleich vom 2026-12-13
-die größte Lücke und der nächste sinnvolle Schritt), ein Technik-Builder
+Stimmaufnahmen wären ein eigener, viel größerer Schritt), ein Technik-Builder
 über die vier Zahlenfelder hinaus.

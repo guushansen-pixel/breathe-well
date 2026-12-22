@@ -1331,10 +1331,11 @@
   }
   function formatDurationLong(sec) {
     sec = Math.max(0, Math.round(sec));
-    var h = Math.floor(sec / 3600), m = Math.round((sec % 3600) / 60);
-    if (h > 0) return h + ' Std ' + m + ' Min';
-    return m + ' Min';
+    if (sec < 30) return '< 1 Min';
+    var min = Math.round(sec / 60), h = Math.floor(min / 60);
+    return h > 0 ? h + ' Std ' + (min % 60) + ' Min' : min + ' Min';
   }
+  function tage(n) { return n + (n === 1 ? ' Tag' : ' Tage'); }
   function formatDateTime(epochMs) {
     var d = new Date(epochMs);
     return d.toLocaleDateString('de-DE') + ', ' + d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
@@ -1427,7 +1428,7 @@
   // ---------- Wake Lock (backup only; FLAG_KEEP_SCREEN_ON in MainActivity is primary) ----------
   var wakeLock = null;
   function requestWakeLock() {
-    if (!('wakeLock' in navigator)) return;
+    if (!('wakeLock' in navigator) || (wakeLock && !wakeLock.released)) return;
     navigator.wakeLock.request('screen').then(function (wl) { wakeLock = wl; }).catch(function () {});
   }
   function releaseWakeLock() {
@@ -1436,6 +1437,10 @@
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'hidden' && state.screen === 'session' && session) sessionPause();
     if (document.visibilityState === 'hidden' && state.screen === 'whsession' && wh) whPause();
+    if (document.visibilityState === 'hidden' && pcPostCancel) pcPostCancel();
+    if (state.screen === 'apn' && apnSt.step === 'run') { if (document.visibilityState === 'hidden') apnAway(); else apnBack(); }
+    // Android haelt Timer im Hintergrund an: ausstehenden Tagesbericht sofort abgeben.
+    if (document.visibilityState === 'hidden' && hosTimer) healthOsSendNow();
     if (document.visibilityState === 'visible' &&
         ((state.screen === 'session' && session) || (state.screen === 'whsession' && wh))) {
       requestWakeLock();
@@ -1446,16 +1451,17 @@
   });
 
   // ---------- Confirm dialog ----------
+  var confirmNo = null;   // offener Dialog: Zurueck-Geste = "Nein" (popstate)
   function confirmDialog(text, onYes, onNo, yesLabel) {
     var backdrop = document.getElementById('confirm-backdrop');
     document.getElementById('confirm-text').textContent = text;
     backdrop.classList.add('active');
-    function cleanup() { backdrop.classList.remove('active'); yesBtn.onclick = null; noBtn.onclick = null; }
+    function cleanup() { backdrop.classList.remove('active'); yesBtn.onclick = null; noBtn.onclick = null; confirmNo = null; }
     var yesBtn = document.getElementById('confirm-yes'), noBtn = document.getElementById('confirm-no');
     yesBtn.textContent = yesLabel || 'Ja';
     yesBtn.classList.toggle('danger', !yesLabel);
     yesBtn.onclick = function () { cleanup(); onYes(); };
-    noBtn.onclick = function () { cleanup(); if (onNo) onNo(); };
+    noBtn.onclick = confirmNo = function () { cleanup(); if (onNo) onNo(); };
   }
 
   // ---------- App / navigation state ----------
@@ -1470,6 +1476,10 @@
     document.querySelectorAll('.screen').forEach(function (el) { el.classList.remove('active'); });
     document.getElementById('screen-' + name).classList.add('active');
     state.screen = name;
+    // Kamera der Nachher-Messung nicht unsichtbar weiterlaufen lassen (Fertig/Zurueck waehrend der Messung).
+    if (name !== 'summary' && pcPostStop) { pcPostStop(); pcPostStop = null; pcPostCancel = null; }
+    if (name !== 'home') document.getElementById('screen-' + name).scrollTop = 0;
+    startLoop();
     if (opts.pushHistory !== false && name !== 'home' && !history.state) {
       try { history.pushState({ screen: name }, ''); } catch (e) {}
     }
@@ -1487,7 +1497,13 @@
   }
 
   window.addEventListener('popstate', function () {
-    closeExport();
+    // Offener Dialog oder Export: Zurueck schliesst nur diesen, die Seite bleibt.
+    var exportOpen = document.getElementById('export-backdrop').classList.contains('active');
+    if (confirmNo || exportOpen) {
+      if (state.screen !== 'home') { try { history.pushState({ screen: state.screen }, ''); } catch (e) {} }
+      if (confirmNo) confirmNo(); else closeExport();
+      return;
+    }
     if (state.screen === 'session' && session) {
       try { history.pushState({ screen: 'session' }, ''); } catch (e) {}
       cancelSession();
@@ -1658,10 +1674,9 @@
       hg: opts.heart ? { log: [], since: 0, start: tech.rate, last: null } : null, motion: null,
       readyMs: opts.pulse ? PULSE_READY_MS : READY_MS,
       roundIndex: 0, phaseIndex: 0, stage: 'ready',
-      startedAt: Date.now(), phaseStartEpoch: Date.now(), pausedAt: null, pausedMs: 0,
+      startedAt: Date.now(), phaseStartEpoch: Date.now(), pausedAt: null, pausedMs: 0, pausedS: 0, skipS: 0,
       _lastReadyShown: null, _lastCountShown: null
     };
-    document.getElementById('btn-pause-session').style.display = opts.stages ? 'none' : '';
     // Ruhemodus nicht mit Kamera-Puls: dort muss man die Signal-Anzeige sehen.
     session.quiet = !!settings.quietMode && !opts.pulse && !opts.stages;
     session.peekUntil = 0;
@@ -1715,15 +1730,14 @@
     session.phaseIndex = 0;
     session.phaseStartEpoch = Date.now();
     session._lastCountShown = null;
-    session.marks.push({ rate: session.rate, t0: nowS(), t1: null });
-    session.breathT0 = nowS();
+    session.marks.push({ rate: session.rate, t0: sessS(), t1: null });
     renderRoundIndicator();
     beginPhaseVisuals();
   }
 
   function beginPhaseVisuals() {
     var phase = session.phases[session.phaseIndex];
-    session.breathLog.push({ t: nowS(), key: phase.key, dur: phase.seconds / FAST });
+    session.breathLog.push({ t: sessS(), key: phase.key, dur: phase.seconds / FAST });
     if (session.breathLog.length > (session.motion ? 5000 : 60)) session.breathLog.shift();
     sessionClass('stage-active visual-' + phase.visual);
     document.getElementById('pacer-label').textContent = phase.label;
@@ -1770,13 +1784,12 @@
       session.roundIndex++;
       if (session.hg) heartFollow();
       if (session.roundIndex >= session.roundCount) {
-        session.marks[session.marks.length - 1].t1 = nowS();
+        session.marks[session.marks.length - 1].t1 = sessS();
         if (!session.stages || session.stageIndex >= session.stages.length - 1) { finishSession(); return; }
         // Resonanz-Finder: naechste Stufe, neues Tempo
         var st = session.stages[++session.stageIndex];
         session.phases = st.phases; session.roundCount = st.rounds; session.rate = st.rate; session.roundIndex = 0;
-        session.marks.push({ rate: st.rate, t0: nowS(), t1: null });
-        session.breathT0 = nowS();
+        session.marks.push({ rate: st.rate, t0: sessS(), t1: null });
       }
       session.phaseIndex = 0;
       renderRoundIndicator();
@@ -1836,8 +1849,11 @@
   // record.pausedMs zieht sie von der Dauer ab (Export, Tagesminuten, Studie).
   // Im Hintergrund geht es nicht von selbst weiter, erst mit "Weiter".
   function sessionPause() {
-    if (!session || session.pausedAt) return;
+    // Im Check-in laeuft noch keine Uhr: nichts anzuhalten.
+    if (!session || session.pausedAt || session.stage === 'checkin') return;
     session.pausedAt = Date.now();
+    session.pausedS = nowS();
+    pulseStop();   // Kamera und Blitz aus, solange pausiert ist; Weiter oeffnet sie wieder
     // Pulsmessung vorher (2.16, Geraetetest): bei Pause/Abbrechen-Dialog Kamera aus, nach Weiter neu messen.
     if (session.stage === 'pulsecheck' && session.pcStop) { session.pcStop(); session.pcStop = null; }
     sessionPauseUi();
@@ -1847,9 +1863,17 @@
     var d = Date.now() - session.pausedAt;
     session.pausedAt = null;
     session.pausedMs += d;
+    session.skipS += nowS() - session.pausedS;
     session.phaseStartEpoch += d;
     // Herz-Nachfuehrung: Messfenster ueber die Pause hinweg waere verfaelscht.
-    if (session.hg) session.hg.since = nowS();
+    if (session.hg) session.hg.since = sessS();
+    // Resonanz-Finder: das Einschwingen beginnt neu, darum die laufende Stufe von vorn.
+    if (session.stages && session.stage === 'active') {
+      session.marks.pop();
+      session.roundIndex = 0;
+      beginRound();
+    }
+    if (session.pulse) pulseOpen();
     requestWakeLock();
     if (audioCtx && audioCtx.state !== 'running') { try { audioCtx.resume(); } catch (e) {} }
     sessionPauseUi();
@@ -1858,6 +1882,8 @@
   function sessionPauseUi() {
     var p = !!(session && session.pausedAt);
     document.getElementById('btn-pause-session').textContent = p ? '▶ Weiter' : 'Pause';
+    // Im Finder gibt es keinen Pause-Knopf, nach App-Wechsel oder Dialog aber "Weiter".
+    document.getElementById('btn-pause-session').style.display = session && session.stages && !p ? 'none' : '';
     document.getElementById('screen-session').classList.toggle('paused', p);
   }
   // ---------- Ruhemodus (2.12) ----------
@@ -1902,8 +1928,11 @@
     preDone();
   }
   function preDone() {
+    // Die Uebung beginnt erst hier: Pausen waehrend der Pulsmessung zaehlen nicht zu ihrer Dauer.
     session.stage = 'ready';
+    session.pausedAt = null; session.pausedMs = 0;
     session.startedAt = session.phaseStartEpoch = Date.now();
+    sessionPauseUi();
     sessionClass('stage-ready');
   }
   scaleButtons(document.getElementById('checkin-pre'), 0, checkinDone);
@@ -1973,10 +2002,11 @@
     var d = pz.post - pz.pre;
     return pz.pre + ' → ' + pz.post + '/min (' + (d < 0 ? '−' + (-d) : d > 0 ? '+' + d : '±0') + ')';
   }
-  var pcPostStop = null;
+  var pcPostStop = null, pcPostCancel = null;
   function pcSummaryRender(record) {
     var card = document.getElementById('summary-pc-card'), btn = document.getElementById('btn-pc-post');
     if (pcPostStop) { pcPostStop(); pcPostStop = null; }
+    pcPostCancel = null;
     card.style.display = record.puls ? '' : 'none';
     if (!record.puls) return;
     document.getElementById('summary-pc-val').textContent = pcSummaryText(record.puls);
@@ -1985,11 +2015,13 @@
     btn.disabled = false; btn.textContent = 'Nachher messen (' + PC_SEC + ' s)';
     btn.onclick = function () {
       btn.disabled = true;
+      // App im Hintergrund: Kamera und Blitz aus, danach neu messen.
+      pcPostCancel = function () { pcSummaryRender(record); };
       pcPostStop = pulseMeasure(function (left, p) {
         btn.textContent = left == null ? 'Finger auflegen …' : (p && p.quality >= MIN_Q ? 'Puls ' + Math.round(p.hr) + ' · ' : '') + 'noch ' + left + ' s';
         document.getElementById('summary-pc-info').innerHTML = left == null ? 'Die Messung beginnt, sobald der Puls erkannt ist.' : pcLiveText(p);
       }, function (res, err) {
-        pcPostStop = null;
+        pcPostStop = pcPostCancel = null;
         if (!res) { btn.disabled = false; btn.textContent = 'Nochmal messen'; document.getElementById('summary-pc-info').textContent = (err || 'Kein sauberes Signal') + '.'; return; }
         record.puls.post = res.hr; persistSessions();
         pcSummaryRender(record);
@@ -2036,12 +2068,12 @@
       var done = list.some(function (s) { return dayKey(s.endedAt) === key && s.techniqueId === st.tech && sessionDurMs(s) >= st.min * 60000 * 0.8; });
       out.push({ day: d, key: key, tech: st.tech, min: st.min, done: done });
     }
-    var today = daysBetween(pg.start, todayKey);
+    var today = Math.max(0, daysBetween(pg.start, todayKey));   // Uhr zurueckgestellt: nicht vor Tag 1
     return { days: out, today: today, done: out.filter(function (x) { return x.done; }).length, over: today >= P.days };
   }
   function startProgramStep() {
     var pg = settings.program; if (!pg || !PROGRAMS[pg.id]) return;
-    var d = daysBetween(pg.start, dayKey(Date.now())), st = PROGRAMS[pg.id].step(d), tech = resolveTechnique(st.tech);
+    var d = Math.max(0, daysBetween(pg.start, dayKey(Date.now()))), st = PROGRAMS[pg.id].step(d), tech = resolveTechnique(st.tech);
     tech.rounds = programRounds(st);
     var heart = st.tech === 'resonance' && !!settings.resonanceHeart;
     startSession(tech, { pulse: heart || (st.tech === 'resonance' && settings.resonancePulse), heart: heart });
@@ -2118,14 +2150,18 @@
   function sessionDurMs(s) { return Math.max(0, s.endedAt - s.startedAt - (s.pausedMs || 0)); }
 
   // ---------- Session render loop ----------
+  // Laeuft nur waehrend einer Session (startLoop aus showScreen), sonst haelt sie die CPU unnoetig wach.
+  var loopOn = false;
+  function inSession() { return (state.screen === 'session' && !!session) || (state.screen === 'whsession' && !!wh); }
+  function startLoop() { if (!loopOn && inSession()) { loopOn = true; requestAnimationFrame(loop); } }
   function loop() {
+    if (!inSession()) { loopOn = false; return; }
     requestAnimationFrame(loop);
     if (state.screen === 'whsession' && wh) { if (!wh.pausedAt) whTick(); return; }
     if (state.screen !== 'session' || !session || session.pausedAt || session.stage === 'checkin' || session.stage === 'pulsecheck') return;
     if (session.stage === 'ready') tickReady();
     else tickActive();
   }
-  requestAnimationFrame(loop);
 
   // ======================================================================
   // ---------- Resonanz (seit v2.3): Kamera-Puls, Finder, Biofeedback ----------
@@ -2270,7 +2306,7 @@
           var cv = document.createElement('canvas'); cv.width = cv.height = 24;
           var ctx = cv.getContext('2d', { willReadFrequently: true });
           var o = { torch: false, closed: false, onFrame: null,
-            close: function () { if (o.closed) return; o.closed = true; clearTimeout(o.timer); try { track.applyConstraints({ advanced: [{ torch: false }] }); } catch (e) {} try { track.stop(); } catch (e) {} video.remove(); } };
+            close: function () { if (o.closed) return; o.closed = true; clearTimeout(o.timer); try { track.applyConstraints({ advanced: [{ torch: false }] }).catch(function () {}); } catch (e) {} try { track.stop(); } catch (e) {} video.remove(); } };
           var last = 0;
           var grab = function (t) {
             if (o.closed) return;
@@ -2301,7 +2337,7 @@
       if (o.closed) return;
       var t = performance.now() / 1000, dt = t - last; last = t;
       var rate = (session && session.rate) || 6, A = Math.max(1, 7 - 5 * Math.abs(rate - 5.5));
-      var lagS = 1.5 * (rate - 5.5) + HG_PTT, br = session && session.breathLog && session.breathLog.length ? 2 * breathVol(session.breathLog, t - lagS) - 1 : 0;
+      var lagS = 1.5 * (rate - 5.5) + HG_PTT, br = session && session.breathLog && session.breathLog.length ? 2 * breathVol(session.breathLog, t - session.skipS - lagS) - 1 : 0;
       ph += dt * (62 + A * br) / 60;
       var f = ph % 1, pulse = f < 0.15 ? f / 0.15 : Math.max(0, 1 - (f - 0.15) / 0.5);
       var v = 150 - 6 * pulse + (Math.random() - 0.5) * 0.6;
@@ -2314,21 +2350,31 @@
   function pulseStart() {
     var S = { t: [], r: [], g: [], cam: null, err: null, lastLive: 0, live: null };
     session.pulse = S;
-    var mine = session;
+    pulseOpen();
+  }
+  function pulseOpen() {
+    var S = session.pulse, mine = session, run = S.run = (S.run || 0) + 1;
+    if (S.cam || S.err) return;
     Cam.open().then(function (cam) {
-      if (session !== mine) { cam.close(); return; }
+      if (session !== mine || S.run !== run || mine.pausedAt) { cam.close(); return; }
       S.cam = cam;
-      cam.onFrame = function (t, r, g) { S.t.push(t); S.r.push(r); S.g.push(g); };
+      cam.onFrame = function (t, r, g) {
+        t -= mine.skipS;   // Session-Uhr: Pausen sind herausgeschnitten
+        if (mine.pausedAt || (S.t.length && t <= S.t[S.t.length - 1])) return;
+        S.t.push(t); S.r.push(r); S.g.push(g);
+      };
     }, function (e) { S.err = (e && e.name === 'NotAllowedError') ? 'Kamera nicht erlaubt' : 'Kamera nicht verfügbar'; });
   }
   function pulseStop() { if (session && session.pulse && session.pulse.cam) { session.pulse.cam.close(); session.pulse.cam = null; } }
   function nowS() { return performance.now() / 1000; }
+  // Session-Uhr (s): wie nowS, aber ohne Pausen. Takt, Puls und Atem-Sensor rechnen alle darin.
+  function sessS() { return (session.pausedAt ? session.pausedS : nowS()) - session.skipS; }
 
   // Live: jede Sekunde die letzten 30 s auswerten, Pulskurve ueber den Atem-Phasen zeichnen.
   function pulseLive() {
     var S = session.pulse, info = document.getElementById('pulse-info');
     if (S.err) { info.textContent = S.err + ' – die Session läuft ohne Puls weiter.'; return; }
-    var t = nowS();
+    var t = sessS();
     if (t - S.lastLive < 1) return;
     S.lastLive = t;
     var p = S.t.length ? bestPPG(S, t - 30, t) : null;
@@ -2376,8 +2422,8 @@
       if (best) { settings.resonance = { rate: best.rate, at: Date.now(), amp: best.amp, coh: best.coh, edge: edge }; persistSettings(); }
     } else {
       var lastM = session.marks[session.marks.length - 1], pFrom = session.marks[0].t0 + 30;
-      if (session.hg) pFrom = Math.max(pFrom, Math.min(lastM.t0, nowS() - 60));   // Tempo wechselte: Auswertung beim Endtempo
-      record.pulse = pulseStats(S, pFrom, nowS(), session.rate);
+      if (session.hg) pFrom = Math.max(pFrom, Math.min(lastM.t0, sessS() - 60));   // Tempo wechselte: Auswertung beim Endtempo
+      record.pulse = pulseStats(S, pFrom, sessS(), session.rate);
       if (session.hg) record.heart = heartResult(session.hg, session.rate);
     }
   }
@@ -2427,7 +2473,7 @@
   }
   // Nach jedem Atemzug (advancePhase): messen und ggf. nachruecken. Fenster nur seit dem letzten Tempowechsel.
   function heartFollow() {
-    var S = session.pulse, hg = session.hg, t = nowS();
+    var S = session.pulse, hg = session.hg, t = sessS();
     if (!S || S.err || !S.t.length || !session.marks.length) return;
     var per = 60 / session.rate, k = Math.max(2, Math.ceil(HG_WIN / per)), from = t - k * per;
     if (t - session.marks[0].t0 < HG_WARM || from < hg.since) return;
@@ -2469,10 +2515,11 @@
   function motionStart() {
     var M = { t: [], a: [], err: null, fn: null, iv: 0, lastLive: 0 };
     session.motion = M;
-    var add = function (t, x, y, z) { if (M.t.length && t - M.t[M.t.length - 1] < 0.04) return; M.t.push(t); M.a.push([x, y, z]); };
+    var mine = session;
+    var add = function (t, x, y, z) { if (mine.pausedAt) return; if (M.t.length && t - M.t[M.t.length - 1] < 0.04) return; M.t.push(t); M.a.push([x, y, z]); };
     if (window.BW_FAKE_MOTION) { M.iv = fakeMotion(add); return; }
     if (!('DeviceMotionEvent' in window)) { M.err = 'Kein Bewegungssensor'; return; }
-    M.fn = function (e) { var g = e.accelerationIncludingGravity; if (g && g.x != null) add(nowS(), g.x, g.y, g.z); };
+    M.fn = function (e) { var g = e.accelerationIncludingGravity; if (g && g.x != null) add(nowS() - mine.skipS, g.x, g.y, g.z); };
     window.addEventListener('devicemotion', M.fn);
   }
   function motionStop() {
@@ -2483,7 +2530,8 @@
   // Browser-Attrappe: window.BW_FAKE_MOTION = true (folgt dem Takt, 0,8 s spaet) oder 'off' (eigener Rhythmus 9/min).
   function fakeMotion(add) {
     return setInterval(function () {
-      var t = nowS(), nz = function () { return (Math.random() - 0.5) * 0.04; };
+      if (!session) return;
+      var t = sessS(), nz = function () { return (Math.random() - 0.5) * 0.04; };
       var b = window.BW_FAKE_MOTION === 'off' ? 0.5 + 0.5 * Math.sin(2 * Math.PI * t * 9 / 60)
         : (session && session.breathLog && session.breathLog.length ? breathVol(session.breathLog, t - 0.8) : 0);
       add(t, 0.3 + 0.04 * b + nz(), 0.5 - 0.3 * b + nz(), 9.7 - 0.02 * b + nz());
@@ -2537,7 +2585,7 @@
       (!good ? ' · dem Takt folgen' : r.lag > 1.5 ? ' · etwas spät dran' : r.lag < -0.5 ? ' · etwas zu früh' : ' · im Takt');
   }
   function motionLive() {
-    var M = session.motion, el = document.getElementById('motion-info'), t = nowS();
+    var M = session.motion, el = document.getElementById('motion-info'), t = sessS();
     if (t - M.lastLive < 2) return;
     M.lastLive = t;
     if (M.err) { el.textContent = M.err + ' – die Session läuft ohne Atem-Sensor.'; return; }
@@ -2567,7 +2615,7 @@
   function motionFinish(record) {
     var M = session.motion; if (!M) return;
     motionStop();
-    record.atem = M.err ? { fehler: M.err } : motionResult(M, session.breathLog, session.marks[0].t0, nowS(), 60 / cycleSec(session.phases));
+    record.atem = M.err ? { fehler: M.err } : motionResult(M, session.breathLog, session.marks[0].t0, sessS(), 60 / cycleSec(session.phases));
   }
   function motionSummaryHtml(r) {
     var a = r.atem; if (!a) return '';
@@ -2886,7 +2934,8 @@
 
   document.getElementById('screen-whsession').addEventListener('click', function (e) {
     if (!wh || e.target.closest('#btn-wh-cancel, #btn-wh-pause') || wh.pausedAt) return;
-    if (wh.phase === 'retention') { whEndRetention(); return; }
+    // Doppeltipp beim Uebergang in den Halt soll ihn nicht sofort wieder beenden.
+    if (wh.phase === 'retention') { if (Date.now() - wh.retentionStartEpoch > 1000) whEndRetention(); return; }
     if (wh.phase === 'breathing' && (wh.breathIndex + 1) >= whSkipThreshold(wh.config)) whBeginRetention();
   });
   document.getElementById('btn-wh-cancel').addEventListener('click', whCancel);
@@ -2987,8 +3036,8 @@
     });
   }
   function renderWhHistory() {
-    document.getElementById('wh-lb-current-streak').textContent = currentStreak(whSessions) + ' Tage';
-    document.getElementById('wh-lb-longest-streak').textContent = 'Bestwert: ' + longestStreak(whSessions) + ' Tage';
+    document.getElementById('wh-lb-current-streak').textContent = tage(currentStreak(whSessions));
+    document.getElementById('wh-lb-longest-streak').textContent = 'Bestwert: ' + tage(longestStreak(whSessions));
     var byDate = function (s) { return formatDateTime(s.startedAt); };
     renderLbList('wh-lb-avg-sessions', whTop(5, whAvgMs), function (s) { return formatClockMs(whAvgMs(s)); }, byDate);
     renderLbList('wh-lb-avg-months', whBestAvgByMonth().slice(0, 6),
@@ -3150,7 +3199,8 @@
   }
   function boltGo(step) {
     boltStop(); boltSt.step = step;
-    if (step === 'calm') { boltSt.end = Date.now() + BOLT_CALM * 1000 / FAST; boltSt.timer = setInterval(function () { var r = Math.ceil((boltSt.end - Date.now()) * FAST / 1000), c = document.getElementById('bolt-clock'); if (c) c.textContent = Math.max(0, r); if (r <= 0) { vibrate(VIB.sessionDone); boltGo('ready'); } }, 250); }
+    if (step === 'calm') audioInit();
+    if (step === 'calm') { boltSt.end = Date.now() + BOLT_CALM * 1000 / FAST; boltSt.timer = setInterval(function () { var r = Math.ceil((boltSt.end - Date.now()) * FAST / 1000), c = document.getElementById('bolt-clock'); if (c) c.textContent = Math.max(0, r); if (r <= 0) { cueSessionDone(); vibrate(VIB.sessionDone); boltGo('ready'); } }, 250); }
     if (step === 'run') { boltSt.t0 = Date.now(); vibrate([40]); boltSt.timer = setInterval(function () { var c = document.getElementById('bolt-clock'); if (c) c.textContent = Math.floor((Date.now() - boltSt.t0) / 1000); }, 200); }
     if (step === 'stop') {
       var s = Math.round((Date.now() - boltSt.t0) / 1000);
@@ -3254,13 +3304,26 @@
     else apnNext(true);
     apnRender();
   }
+  // App im Hintergrund: Die Tabelle steht still. Ein laufender Halt laesst sich nicht pruefen und gilt
+  // als nicht gehalten; danach geht es mit der Atempause weiter.
+  function apnAway() {
+    if (apnSt.run.ph === 'hold') { apnNext(false); apnRender(); }
+    if (apnSt.step === 'run') { apnStop(); apnSt.run.away = Date.now(); }
+  }
+  function apnBack() {
+    var R = apnSt.run; if (!R.away) return;
+    var d = Date.now() - R.away;
+    R.away = null; R.t0 += d; R.start += d;   // Dauer (end - at) ohne die Abwesenheit
+    audioInit(); requestWakeLock();
+    apnSt.timer = setInterval(apnTick, 200);
+  }
   function apnNext(ok) {
     var R = apnSt.run; R.rounds.push({ ok: ok, held: Math.round((Date.now() - R.t0) * FAST / 1000) });
     if (R.i + 1 >= R.tab.length) return apnFinish(false);
     R.i++; R.ph = 'rest'; R.t0 = Date.now(); R.lastLeft = null; cueExhale(); vibrate(VIB.exhale);
   }
   function apnFinish(aborted) {
-    var R = apnSt.run; apnStop();
+    var R = apnSt.run; apnStop(); releaseWakeLock();
     if (R.rounds.length) { var rec = { at: R.start, end: Date.now(), kind: R.kind, tab: R.tab, rounds: R.rounds }; apn.runs.push(rec); persistApn(); apnSt.last = rec; apnSt.step = 'done'; }
     else apnSt.step = 'menu';
     if (!aborted) { cueSessionDone(); vibrate(VIB.sessionDone); }
@@ -3271,12 +3334,13 @@
     if (step === 'fail') { apnNext(false); apnRender(); return; }
     if (step === 'end') { apnFinish(true); apnRender(); return; }
     apnStop(); apnSt.step = step;
+    if (step === 'start' || step === 'maxCalm') audioInit();   // ohne vorherige Technik-Session blieb das Training sonst stumm
     if (step === 'start') {
       var kind = apnSt.kind || 'co2';
       apnSt.step = 'run'; apnSt.run = { kind: kind, tab: apnTable(kind, apnBest(apn.max, Date.now())), i: 0, ph: 'rest', t0: Date.now(), start: Date.now(), rounds: [], lastLeft: null };
       requestWakeLock(); apnSt.timer = setInterval(apnTick, 200);
     }
-    if (step === 'maxCalm') { apnSt.end = Date.now() + 120000 / FAST; apnSt.timer = setInterval(function () { var r = Math.ceil((apnSt.end - Date.now()) * FAST / 1000), c = document.getElementById('apn-clock'); if (c) c.textContent = formatClockMs(Math.max(0, r) * 1000); if (r <= 0) { vibrate(VIB.sessionDone); apnGo('maxReady'); } }, 250); }
+    if (step === 'maxCalm') { apnSt.end = Date.now() + 120000 / FAST; apnSt.timer = setInterval(function () { var r = Math.ceil((apnSt.end - Date.now()) * FAST / 1000), c = document.getElementById('apn-clock'); if (c) c.textContent = formatClockMs(Math.max(0, r) * 1000); if (r <= 0) { cueSessionDone(); vibrate(VIB.sessionDone); apnGo('maxReady'); } }, 250); }
     if (step === 'maxRun') { apnSt.t0 = Date.now(); vibrate([40]); apnSt.timer = setInterval(function () { var c = document.getElementById('apn-clock'); if (c) c.textContent = formatClockMs((Date.now() - apnSt.t0) * FAST); }, 200); }
     if (step === 'maxStop') {
       var s = Math.round((Date.now() - apnSt.t0) * FAST / 1000); apnSt.step = 'maxDone'; apnSt.s = s >= APN_MIN_MAX ? s : null;
@@ -3323,7 +3387,7 @@
         ? (done ? 'Erledigt ✓ – HealthLog hakt den Tag ab.' : 'Heute ab 17 Uhr mindestens 5 Minuten „Mein Resonanz-Tempo“ (oder Coherent).')
         : (done ? 'Heute ist ein Nein-Tag – die Abend-Sitzung zählt als „nicht geklappt“.' : 'Heute Abend bitte keine Resonanz- oder Coherent-Atmung. Morgens und andere Techniken sind frei.')) + '</p></div>';
   }
-  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && state.screen === 'home') { studyRefresh(); studyBanner(); } });
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && state.screen === 'home') { studyRefresh(); renderHome(); } });   // ganze Startseite: nach Mitternacht waeren Datum, Minuten und Programmtag sonst von gestern
   studyRefresh();
 
   // ---------- Text-Export fuer den Health-OS-Chat ----------
@@ -3407,7 +3471,11 @@
   function healthOsPush() {
     if (!window.HealthOS) return;
     clearTimeout(hosTimer);
-    hosTimer = setTimeout(function () { try { var t = healthOsToday(); if (t) window.HealthOS.send(dayKey(Date.now()), t); } catch (e) { /* nie die App stoeren */ } }, 1500);
+    hosTimer = setTimeout(healthOsSendNow, 1500);
+  }
+  function healthOsSendNow() {
+    clearTimeout(hosTimer); hosTimer = 0;
+    try { var t = healthOsToday(); if (t) window.HealthOS.send(dayKey(Date.now()), t); } catch (e) { /* nie die App stoeren */ }
   }
   function healthOsToday() {
     var k = dayKey(Date.now());
@@ -3564,7 +3632,7 @@
     boltHome();
     apnHome();
     document.getElementById('wh-home-summary').textContent =
-      whSettings.roundCount + ' Runden × ' + whSettings.breathsPerRound + ' Atemzüge';
+      runden(whSettings.roundCount) + ' × ' + whSettings.breathsPerRound + ' Atemzüge';
     document.getElementById('tc-duration-wimhof').textContent = '≈ ' + formatClock(whEstimateSec());
 
     var custom = resolveTechnique('custom');
@@ -3629,11 +3697,11 @@
     if (p.hold1 > 0) parts.push(p.hold1 + 's halten');
     if (p.exhale > 0) parts.push(p.exhale + 's aus');
     if (p.hold2 > 0) parts.push(p.hold2 + 's halten');
-    return parts.join(' · ') + ' · ' + p.rounds + ' Runden';
+    return parts.join(' · ') + ' · ' + runden(p.rounds);
   }
 
   var ROUNDS_META = {
-    resonance: { min: 10, max: 150 }, box: { min: 1, max: 40, step: 2 }, fourSevenEight: { min: 1, max: 20 }, coherent: { min: 1, max: 60, step: 3 },
+    resonance: { min: 10, max: 150, step: 5 }, box: { min: 1, max: 40, step: 2 }, fourSevenEight: { min: 1, max: 20 }, coherent: { min: 1, max: 60, step: 3 },
     physiologicalSigh: { min: 1, max: 70, step: 3 }, extendedExhale: { min: 1, max: 50, step: 2 },
     alternateNostril: { min: 2, max: 60, step: 3 }, bhramari: { min: 1, max: 60, step: 3 },
     bellows: { min: 5, max: 40 }, sitali: { min: 3, max: 20 }, lionsBreath: { min: 3, max: 15 }
@@ -3862,7 +3930,7 @@
         var bounds = roundsBoundsFor(id);
         var next = Math.max(bounds.min, Math.min(bounds.max, feedbackBase.rounds + delta * (bounds.step || 1)));
         setRoundsFor(id, next);
-        resultText = 'Nächstes Mal ' + next + ' Runden.';
+        resultText = 'Nächstes Mal ' + (id === 'resonance' ? next + ' Atemzüge' : runden(next)) + '.';
       }
       persistSettings();
       document.getElementById('feedback-result').textContent = resultText;
@@ -3943,13 +4011,14 @@
   // ---------- History ----------
   function renderHistory() {
     renderInsights();
-    document.getElementById('hist-current-streak').textContent = currentStreak() + ' Tage';
-    document.getElementById('hist-longest-streak').textContent = 'Bestwert: ' + longestStreak() + ' Tage';
+    document.getElementById('hist-current-streak').textContent = tage(currentStreak());
+    document.getElementById('hist-longest-streak').textContent = 'Bestwert: ' + tage(longestStreak());
 
-    document.getElementById('hist-total-sessions').textContent = String(sessions.length + whSessions.length);
+    document.getElementById('hist-total-sessions').textContent = String(sessions.length + whSessions.length + apn.runs.length);
     var counts = {};
     sessions.forEach(function (s) { var l = techniqueLabel(s.techniqueId); counts[l] = (counts[l] || 0) + 1; });
     if (whSessions.length) counts['Wim Hof'] = whSessions.length;
+    if (apn.runs.length) counts['Apnoe-Training'] = apn.runs.length;
     var breakdown = document.getElementById('hist-breakdown');
     breakdown.innerHTML = '';
     Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; }).forEach(function (label) {
@@ -3966,6 +4035,8 @@
       return { at: s.startedAt, title: techniqueLabel(s.techniqueId), right: right, dur: sessionDurMs(s) };
     }).concat(whSessions.map(function (s) {
       return { at: s.startedAt, title: 'Wim Hof', right: runden(s.rounds.length) + ' · Ø ' + formatClockMs(whAvgMs(s)), dur: whDurationMs(s) };
+    })).concat(apn.runs.map(function (r) {
+      return { at: r.at, title: 'Apnoe ' + apnKindLabel(r.kind), right: r.rounds.filter(function (q) { return q.ok; }).length + '/' + r.rounds.length + ' gehalten', dur: r.end - r.at };
     })).sort(function (a, b) { return b.at - a.at; });
     var list = document.getElementById('history-list');
     list.innerHTML = '';
@@ -4136,6 +4207,8 @@
     var hsB = heroStats(dayKey(tn)); bolts = bSave;
     T('BOLT: zweite Messung am Tag - Hinweis auf Tageswert, Heute-Karte zeigt die letzte', bT === 2 && bNote.indexOf('(22 s)') > 0 && bNote1 === '' && hsB.bolt === 28 && hsB.boltToday, bNote);
     T('Puls vorher/nachher: Text', pcSummaryText({ pre: 72, post: 64 }) === '72 → 64/min (−8)' && pcSummaryText({ pre: 70 }) === 'Vorher 70/min' && pcSummaryText({ pre: 70, post: 70 }).indexOf('±0') > 0 && pcSummaryText(null) === '');
+    T('Dauer-Text: kurz, Rundung auf volle Stunde', formatDurationLong(20) === '< 1 Min' && formatDurationLong(300) === '5 Min' && formatDurationLong(3590) === '1 Std 0 Min' && formatDurationLong(5400) === '1 Std 30 Min');
+    T('Programm: Startdatum in der Zukunft = Tag 1', programProgress({ id: 'sigh28', start: '2026-12-10' }, [], '2026-12-08').today === 0);
     console.log('Resonanz-Selbsttest: ' + ok + ' OK, ' + fail + ' Fehler');
     return { ok: ok, fail: fail };
   };
